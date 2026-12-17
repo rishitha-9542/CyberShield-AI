@@ -2,6 +2,13 @@
 
 from app.models.ai_assistant import AIMessage, AIProviderConfig, AIResponseEvidence, AISession
 from app.models.audit import AuditLog
+from app.models.compliance import (
+    ComplianceAssessment,
+    ComplianceControl,
+    ComplianceEvidence,
+    ComplianceFramework,
+    ComplianceGap,
+)
 from app.models.correlation import CorrelationEvidence, CorrelationGroup, CorrelationRule
 from app.models.detection import (
     Alert,
@@ -73,6 +80,11 @@ __all__ = [
     "CaseAssignmentHistory",
     "CaseComment",
     "CaseIncident",
+    "ComplianceAssessment",
+    "ComplianceControl",
+    "ComplianceEvidence",
+    "ComplianceFramework",
+    "ComplianceGap",
     "CorrelationEvidence",
     "CorrelationGroup",
     "CorrelationRule",
