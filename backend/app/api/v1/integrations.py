@@ -2,6 +2,9 @@
 
 from flask import Blueprint, g, request
 
+from app.extensions import db
+from app.models.background import BackgroundTaskRun
+from app.models.integration import WebhookSubscription
 from app.services.integration_service import (
     create_integration,
     create_webhook_subscription,
@@ -11,6 +14,11 @@ from app.services.integration_service import (
     serialize_integration,
     trigger_integration_sync,
     verify_and_ingest_webhook,
+)
+from app.tasks.reliability_tasks import (
+    deliver_webhook_http,
+    execute_with_idempotency,
+    get_worker_health_status,
 )
 from app.utils.auth_decorators import require_permissions
 from app.utils.responses import error_response, success_response
@@ -110,3 +118,50 @@ def receive_webhook_endpoint(sub_id: int):
         return error_response(str(exc), "DUPLICATE_DELIVERY", 409)
     except ValueError as exc:
         return error_response(str(exc), "VALIDATION_ERROR", 400)
+
+
+@integrations_bp.route("/integrations/tasks/runs", methods=["GET"])
+@require_permissions("integrations:read")
+def list_background_task_runs():
+    runs = BackgroundTaskRun.query.order_by(BackgroundTaskRun.id.desc()).limit(50).all()
+    return success_response(
+        {
+            "items": [
+                {
+                    "id": r.id,
+                    "task_name": r.task_name,
+                    "idempotency_key": r.idempotency_key,
+                    "status": r.status,
+                    "attempts": r.attempts,
+                    "max_retries": r.max_retries,
+                    "error_message": r.error_message,
+                    "next_retry_at": r.next_retry_at.isoformat() if r.next_retry_at else None,
+                    "completed_at": r.completed_at.isoformat() if r.completed_at else None,
+                }
+                for r in runs
+            ]
+        }
+    )
+
+
+@integrations_bp.route("/integrations/workers/health", methods=["GET"])
+@require_permissions("integrations:read")
+def worker_health_endpoint():
+    return success_response(get_worker_health_status())
+
+
+@integrations_bp.route("/integrations/webhooks/<int:sub_id>/deliver", methods=["POST"])
+@require_permissions("integrations:write")
+def deliver_webhook_endpoint(sub_id: int):
+    sub = db.session.get(WebhookSubscription, sub_id)
+    if not sub:
+        return error_response("Webhook subscription not found", "NOT_FOUND", 404)
+    payload = request.get_json(silent=True) or {}
+    delivery_id = str(payload.get("delivery_id") or f"dlv-{sub_id}-{g.current_user.id}")
+    res = execute_with_idempotency(
+        task_name="webhook.deliver",
+        idempotency_key=f"webhook:{sub_id}:{delivery_id}",
+        fn=lambda: deliver_webhook_http(sub, payload.get("event") or {}, delivery_id),
+        max_retries=int(payload.get("max_retries", 3)),
+    )
+    return success_response(res, status_code=200)

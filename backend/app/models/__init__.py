@@ -2,6 +2,7 @@
 
 from app.models.ai_assistant import AIMessage, AIProviderConfig, AIResponseEvidence, AISession
 from app.models.audit import AuditLog
+from app.models.background import BackgroundTaskRun
 from app.models.compliance import (
     ComplianceAssessment,
     ComplianceControl,
@@ -80,6 +81,7 @@ __all__ = [
     "AnomalyDetectionResult",
     "AssetRiskProfile",
     "AuditLog",
+    "BackgroundTaskRun",
     "MLModel",
     "MLModelVersion",
     "ModelTrainingRun",
