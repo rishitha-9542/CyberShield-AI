@@ -20,6 +20,7 @@ from app.api.v1.sla import sla_bp
 from app.api.v1.sources import sources_bp
 from app.api.v1.threat_intel import ti_bp
 from app.api.v1.users import users_bp
+from app.api.v1.vulnerabilities import vulnerabilities_bp
 
 api_v1_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 api_v1_bp.register_blueprint(health_bp)
@@ -41,3 +42,4 @@ api_v1_bp.register_blueprint(sla_bp)
 api_v1_bp.register_blueprint(ti_bp)
 api_v1_bp.register_blueprint(correlation_bp)
 api_v1_bp.register_blueprint(ai_bp)
+api_v1_bp.register_blueprint(vulnerabilities_bp)

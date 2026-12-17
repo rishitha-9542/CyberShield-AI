@@ -42,6 +42,12 @@ from app.models.soc import (
 )
 from app.models.token import RefreshToken, RevokedAccessToken
 from app.models.user import User
+from app.models.vulnerability import (
+    Vulnerability,
+    VulnerabilityAsset,
+    VulnerabilityException,
+    VulnerabilityReference,
+)
 
 __all__ = [
     "AIMessage",
@@ -92,6 +98,10 @@ __all__ = [
     "ThreatIndicatorMatch",
     "ThreatIntelFeed",
     "User",
+    "Vulnerability",
+    "VulnerabilityAsset",
+    "VulnerabilityException",
+    "VulnerabilityReference",
     "role_permissions",
     "user_roles",
 ]
