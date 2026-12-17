@@ -64,7 +64,38 @@ class ProductionConfig(BaseConfig):
     """Production hardened configuration."""
 
     DEBUG = False
+    TESTING = False
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "")
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+
+    @classmethod
+    def validate(cls, cfg: dict) -> None:
+        """Fail fast if production configuration contains insecure defaults."""
+        if cfg.get("DEBUG"):
+            raise RuntimeError("DEBUG must be False in production")
+        if cfg.get("TESTING"):
+            raise RuntimeError("TESTING must be False in production")
+
+        for key_name in ("SECRET_KEY", "JWT_SECRET_KEY"):
+            val = str(cfg.get(key_name) or "")
+            if len(val) < 32 or "dev-insecure" in val or "change-me" in val:
+                raise RuntimeError(
+                    f"{key_name} must be a strong secret (>= 32 chars) in production"
+                )
+
+        mfa_key = str(cfg.get("MFA_ENCRYPTION_KEY") or "")
+        if len(mfa_key) < 32:
+            raise RuntimeError("MFA_ENCRYPTION_KEY must be configured in production")
+
+        db_uri = str(cfg.get("SQLALCHEMY_DATABASE_URI") or "")
+        if not db_uri or db_uri.startswith("sqlite"):
+            raise RuntimeError("Production DATABASE_URL must point to a non-SQLite database")
+
+        cors_origins = cfg.get("CORS_ORIGINS") or []
+        if not cors_origins or "*" in cors_origins:
+            raise RuntimeError("CORS_ORIGINS must specify explicit origins (not '*') in production")
 
 
 CONFIG_MAP = {
