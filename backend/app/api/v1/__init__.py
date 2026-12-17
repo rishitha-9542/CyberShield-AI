@@ -4,11 +4,16 @@ from flask import Blueprint
 from app.api.v1.alerts import alerts_bp
 from app.api.v1.audit import audit_bp
 from app.api.v1.auth import auth_bp
+from app.api.v1.cases import cases_bp
 from app.api.v1.health import health_bp
+from app.api.v1.incidents import incidents_bp
+from app.api.v1.investigations import investigations_bp
 from app.api.v1.logs import logs_bp
 from app.api.v1.monitoring import monitoring_bp
+from app.api.v1.notifications import notifications_bp
 from app.api.v1.roles import roles_bp
 from app.api.v1.rules import rules_bp
+from app.api.v1.sla import sla_bp
 from app.api.v1.sources import sources_bp
 from app.api.v1.users import users_bp
 
@@ -23,3 +28,8 @@ api_v1_bp.register_blueprint(logs_bp)
 api_v1_bp.register_blueprint(rules_bp)
 api_v1_bp.register_blueprint(alerts_bp)
 api_v1_bp.register_blueprint(monitoring_bp)
+api_v1_bp.register_blueprint(incidents_bp)
+api_v1_bp.register_blueprint(investigations_bp)
+api_v1_bp.register_blueprint(cases_bp)
+api_v1_bp.register_blueprint(notifications_bp)
+api_v1_bp.register_blueprint(sla_bp)
