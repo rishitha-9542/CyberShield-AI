@@ -10,6 +10,7 @@ from app.api.v1.compliance import compliance_bp
 from app.api.v1.correlation import correlation_bp
 from app.api.v1.health import health_bp
 from app.api.v1.incidents import incidents_bp
+from app.api.v1.integrations import integrations_bp
 from app.api.v1.investigations import investigations_bp
 from app.api.v1.logs import logs_bp
 from app.api.v1.ml import ml_bp
@@ -49,3 +50,4 @@ api_v1_bp.register_blueprint(vulnerabilities_bp)
 api_v1_bp.register_blueprint(remediation_bp)
 api_v1_bp.register_blueprint(compliance_bp)
 api_v1_bp.register_blueprint(reports_bp)
+api_v1_bp.register_blueprint(integrations_bp)

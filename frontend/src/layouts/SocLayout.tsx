@@ -24,6 +24,11 @@ import {
   Cpu,
   Globe,
   GitMerge,
+  Bug,
+  Wrench,
+  ClipboardCheck,
+  FileText,
+  Plug,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -68,6 +73,38 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
           <Link to="/ai/assistant" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <BrainCircuit className="w-4 h-4 text-soc-accent" />
             <span>AI Assistant</span>
+          </Link>
+          <Link to="/enterprise/dashboard" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <BarChart3 className="w-4 h-4 text-soc-accent" />
+            <span>Enterprise Ops</span>
+          </Link>
+          <Link to="/vulnerabilities" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Bug className="w-4 h-4 text-soc-accent" />
+            <span>Vulnerabilities</span>
+          </Link>
+          <Link to="/remediation" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Wrench className="w-4 h-4 text-soc-accent" />
+            <span>Remediation</span>
+          </Link>
+          <Link to="/enterprise/asset-risk" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Gauge className="w-4 h-4 text-soc-accent" />
+            <span>Asset Risk</span>
+          </Link>
+          <Link to="/compliance/frameworks" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <ClipboardCheck className="w-4 h-4 text-soc-accent" />
+            <span>Compliance</span>
+          </Link>
+          <Link to="/compliance/assessments" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <FileSearch className="w-4 h-4 text-soc-accent" />
+            <span>Assessments & Gaps</span>
+          </Link>
+          <Link to="/enterprise/reports" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <FileText className="w-4 h-4 text-soc-accent" />
+            <span>Enterprise Reports</span>
+          </Link>
+          <Link to="/enterprise/integrations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Plug className="w-4 h-4 text-soc-accent" />
+            <span>Integrations</span>
           </Link>
           <Link to="/soc/operations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Flame className="w-4 h-4 text-soc-accent" />
