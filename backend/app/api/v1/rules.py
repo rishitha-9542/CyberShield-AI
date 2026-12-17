@@ -1,0 +1,226 @@
+"""Detection Rule CRUD and Detection Results API endpoints."""
+
+from flask import Blueprint, g, request
+from marshmallow import ValidationError
+
+from app.extensions import db
+from app.models.detection import DetectionResult, DetectionRule
+from app.schemas.detection import CreateRuleSchema, UpdateRuleSchema
+from app.services.audit_service import record_audit_event
+from app.services.ingestion_service import get_accessible_source_ids
+from app.services.rule_seed import seed_default_detection_rules
+from app.utils.auth_decorators import require_permissions
+from app.utils.responses import error_response, success_response
+
+rules_bp = Blueprint("rules", __name__, url_prefix="/rules")
+
+
+def _serialize_rule(rule: DetectionRule) -> dict:
+    return {
+        "id": rule.id,
+        "name": rule.name,
+        "description": rule.description,
+        "category": rule.category,
+        "severity": rule.severity,
+        "rule_type": rule.rule_type,
+        "is_enabled": rule.is_enabled,
+        "is_system": rule.is_system,
+        "mitre_tactic": rule.mitre_tactic,
+        "mitre_technique": rule.mitre_technique,
+        "confidence": rule.confidence,
+        "condition_json": rule.condition_json or {},
+        "created_by": rule.created_by,
+        "created_at": rule.created_at.isoformat() if rule.created_at else None,
+        "updated_at": rule.updated_at.isoformat() if rule.updated_at else None,
+    }
+
+
+@rules_bp.get("")
+@require_permissions("rules:read")
+def list_rules():
+    """List detection rules with optional category, severity, or enabled filter."""
+    seed_default_detection_rules()
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+
+    query = DetectionRule.query
+    if category := request.args.get("category", type=str):
+        query = query.filter(DetectionRule.category == category)
+    if severity := request.args.get("severity", type=str):
+        query = query.filter(DetectionRule.severity == severity.lower())
+    if (enabled_raw := request.args.get("is_enabled", type=str)) is not None:
+        query = query.filter(DetectionRule.is_enabled.is_(enabled_raw.lower() == "true"))
+
+    pagination = query.order_by(DetectionRule.id.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    return success_response(
+        data={"rules": [_serialize_rule(r) for r in pagination.items]},
+        meta={"page": page, "per_page": per_page, "total": pagination.total},
+        status_code=200,
+    )
+
+
+@rules_bp.post("")
+@require_permissions("rules:write")
+def create_rule():
+    """Create a validated detection rule."""
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return error_response("INVALID_JSON", "Request body must be valid JSON", 400)
+    try:
+        data = CreateRuleSchema().load(payload)
+    except ValidationError as exc:
+        return error_response("VALIDATION_ERROR", "Validation failed", 400, exc.messages)
+
+    name = data["name"].strip()
+    if DetectionRule.query.filter_by(name=name).first():
+        return error_response("CONFLICT", "A detection rule with that name already exists", 409)
+
+    rule = DetectionRule(
+        name=name,
+        description=data.get("description", "").strip(),
+        category=data["category"].strip(),
+        severity=data["severity"],
+        rule_type=data["rule_type"],
+        is_enabled=data["is_enabled"],
+        is_system=False,
+        mitre_tactic=data.get("mitre_tactic"),
+        mitre_technique=data.get("mitre_technique"),
+        confidence=data["confidence"],
+        condition_json=data["condition_json"],
+        created_by=g.current_user.id,
+    )
+    db.session.add(rule)
+    db.session.commit()
+
+    record_audit_event(
+        event_type="rule.created",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="detection_rule",
+        resource_id=rule.id,
+        details={"name": rule.name, "rule_type": rule.rule_type, "severity": rule.severity},
+    )
+    return success_response(data={"rule": _serialize_rule(rule)}, status_code=201)
+
+
+@rules_bp.get("/<int:rule_id>")
+@require_permissions("rules:read")
+def get_rule(rule_id: int):
+    """Retrieve a single detection rule."""
+    rule = db.session.get(DetectionRule, rule_id)
+    if not rule:
+        return error_response("NOT_FOUND", "Detection rule not found", 404)
+    return success_response(data={"rule": _serialize_rule(rule)}, status_code=200)
+
+
+@rules_bp.patch("/<int:rule_id>")
+@require_permissions("rules:write")
+def update_rule(rule_id: int):
+    """Update or enable/disable a detection rule."""
+    rule = db.session.get(DetectionRule, rule_id)
+    if not rule:
+        return error_response("NOT_FOUND", "Detection rule not found", 404)
+
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return error_response("INVALID_JSON", "Request body must be valid JSON", 400)
+    try:
+        data = UpdateRuleSchema().load(payload)
+    except ValidationError as exc:
+        return error_response("VALIDATION_ERROR", "Validation failed", 400, exc.messages)
+
+    if data.get("description") is not None:
+        rule.description = data["description"].strip()
+    if data.get("category") is not None:
+        rule.category = data["category"].strip()
+    if data.get("severity") is not None:
+        rule.severity = data["severity"]
+    if data.get("is_enabled") is not None:
+        rule.is_enabled = data["is_enabled"]
+    if data.get("confidence") is not None:
+        rule.confidence = data["confidence"]
+    if data.get("condition_json") is not None:
+        rule.condition_json = data["condition_json"]
+
+    db.session.commit()
+    record_audit_event(
+        event_type="rule.updated",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="detection_rule",
+        resource_id=rule.id,
+        details={"is_enabled": rule.is_enabled, "severity": rule.severity},
+    )
+    return success_response(data={"rule": _serialize_rule(rule)}, status_code=200)
+
+
+@rules_bp.delete("/<int:rule_id>")
+@require_permissions("rules:write")
+def delete_rule(rule_id: int):
+    """Delete a custom detection rule (system rules are disabled instead)."""
+    rule = db.session.get(DetectionRule, rule_id)
+    if not rule:
+        return error_response("NOT_FOUND", "Detection rule not found", 404)
+
+    if rule.is_system:
+        rule.is_enabled = False
+        db.session.commit()
+        action = "rule.disabled"
+    else:
+        db.session.delete(rule)
+        db.session.commit()
+        action = "rule.deleted"
+
+    record_audit_event(
+        event_type=action,
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="detection_rule",
+        resource_id=rule_id,
+    )
+    return success_response(data={"deleted": not rule.is_system, "id": rule_id}, status_code=200)
+
+
+@rules_bp.get("/results")
+@require_permissions("rules:read")
+def list_detection_results():
+    """List detection results scoped to user's accessible log sources."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    rule_id = request.args.get("rule_id", type=int)
+
+    query = DetectionResult.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        query = query.filter(DetectionResult.source_id.in_(accessible_ids))
+    if rule_id:
+        query = query.filter(DetectionResult.rule_id == rule_id)
+
+    pagination = query.order_by(DetectionResult.id.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    results = [
+        {
+            "id": r.id,
+            "result_uuid": r.result_uuid,
+            "rule_id": r.rule_id,
+            "rule_name": r.rule.name if r.rule else None,
+            "event_id": r.event_id,
+            "source_id": r.source_id,
+            "batch_id": r.batch_id,
+            "status": r.status,
+            "evidence_json": r.evidence_json or {},
+            "evaluated_at": r.evaluated_at.isoformat() if r.evaluated_at else None,
+        }
+        for r in pagination.items
+    ]
+    return success_response(
+        data={"results": results},
+        meta={"page": page, "per_page": per_page, "total": pagination.total},
+        status_code=200,
+    )
