@@ -14,6 +14,7 @@ from app.api.v1.logs import logs_bp
 from app.api.v1.ml import ml_bp
 from app.api.v1.monitoring import monitoring_bp
 from app.api.v1.notifications import notifications_bp
+from app.api.v1.remediation import remediation_bp
 from app.api.v1.roles import roles_bp
 from app.api.v1.rules import rules_bp
 from app.api.v1.sla import sla_bp
@@ -43,3 +44,4 @@ api_v1_bp.register_blueprint(ti_bp)
 api_v1_bp.register_blueprint(correlation_bp)
 api_v1_bp.register_blueprint(ai_bp)
 api_v1_bp.register_blueprint(vulnerabilities_bp)
+api_v1_bp.register_blueprint(remediation_bp)
