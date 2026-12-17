@@ -15,6 +15,8 @@ def create_app(config_name: str | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(config_cls)
+    if env == "production":
+        config_cls.validate(app.config)
 
     db.init_app(app)
     migrate.init_app(app, db)
