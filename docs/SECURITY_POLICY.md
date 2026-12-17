@@ -7,7 +7,8 @@ CyberShield AI is strictly a **defensive** cybersecurity monitoring and Security
 
 ## 2. Secure Coding Standards
 - **Authentication**: Argon2id password hashing, 12+ char complexity policy, short-lived JWT access tokens (15m), rotating refresh tokens with family-wide reuse revocation, TOTP MFA with Fernet-encrypted secrets and single-use SHA-256 recovery codes, and sliding-window rate limiting + account lockout.
-- **Authorization**: Server-side RBAC (`admin`, `security_engineer`, `security_analyst`, `viewer`) enforced via `@require_permissions` and `@require_roles` decorators.
+- **Authorization**: Server-side RBAC (`admin`, `security_engineer`, `security_analyst`, `viewer`) enforced via `@require_permissions` and `@require_roles` decorators, plus per-source ownership and `allowed_roles` anti-IDOR enforcement across all log source, batch, parsing-error, and event endpoints.
+- **Configuration & Secret Protection**: Log source `config_json` payloads undergo recursive secret redaction (`password`, `api_key`, `token`, `private_key`, `client_secret`, etc.) on serialization; `ingest_key_hash` is never exposed and raw ingestion keys are shown only once at creation.
 - **Audit Logging**: Security-relevant events recorded in `audit_logs` with sensitive keys (`password`, `token`, `secret`, `totp_code`) redacted.
 - **SQL Safety**: Parameterized SQLAlchemy 2.0 ORM queries only; raw string-concatenated SQL is prohibited.
 - **Input Validation**: Strict Marshmallow/Pydantic schemas rejecting unknown fields on all `/api/v1/*` endpoints.

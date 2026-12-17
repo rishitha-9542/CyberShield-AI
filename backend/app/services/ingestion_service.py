@@ -24,10 +24,78 @@ from app.utils.security import hash_token
 
 _ALLOWED_UPLOAD_EXTENSIONS = {".json", ".jsonl", ".log", ".txt"}
 _SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9_.\-]")
+_SENSITIVE_CONFIG_TOKENS = (
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "access_key",
+    "secret_key",
+    "private_key",
+    "client_secret",
+    "passphrase",
+    "signing_key",
+    "auth_key",
+    "bearer",
+    "connection_string",
+    "dsn",
+)
+
+
+def _is_sensitive_key(key: str) -> bool:
+    """Return True if a configuration key name indicates a secret or credential."""
+    lowered = key.strip().lower()
+    if lowered in ("key", "credential", "credentials", "auth"):
+        return True
+    if any(tok in lowered for tok in _SENSITIVE_CONFIG_TOKENS):
+        return True
+    return lowered.endswith(("_key", "_secret", "_token", "_password"))
+
+
+def redact_config_secrets(value: Any) -> Any:
+    """Recursively redact secrets inside nested config_json dictionaries and lists."""
+    if isinstance(value, dict):
+        redacted: dict[str, Any] = {}
+        for k, v in value.items():
+            key_str = str(k)
+            if _is_sensitive_key(key_str):
+                if isinstance(v, (dict, list)):
+                    redacted[key_str] = redact_config_secrets(v)
+                else:
+                    redacted[key_str] = "[REDACTED]"
+            else:
+                redacted[key_str] = redact_config_secrets(v)
+        return redacted
+    if isinstance(value, list):
+        return [redact_config_secrets(item) for item in value]
+    return value
+
+
+def user_can_access_source(user: Any, source: LogSource, require_write: bool = False) -> bool:
+    """Enforce admin, ownership, and role-based access policy for a LogSource."""
+    user_roles = set(user.get_role_names())
+    if "admin" in user_roles:
+        return True
+    if source.owner_id is not None and source.owner_id == user.id:
+        return True
+    if require_write:
+        return False
+    allowed = set(source.allowed_roles or [])
+    return bool(user_roles.intersection(allowed))
+
+
+def get_accessible_source_ids(user: Any) -> list[int] | None:
+    """Return None for admin (unrestricted) or list of accessible LogSource IDs."""
+    if "admin" in set(user.get_role_names()):
+        return None
+    sources = LogSource.query.all()
+    return [s.id for s in sources if user_can_access_source(user, s, require_write=False)]
 
 
 def serialize_log_source(source: LogSource) -> dict[str, Any]:
-    """Serialize a LogSource safely without exposing ingest_key_hash."""
+    """Serialize a LogSource safely with recursive config_json secret redaction."""
     return {
         "id": source.id,
         "name": source.name,
@@ -37,7 +105,7 @@ def serialize_log_source(source: LogSource) -> dict[str, Any]:
         "owner_id": source.owner_id,
         "is_active": source.is_active,
         "connection_status": source.connection_status,
-        "config_json": source.config_json or {},
+        "config_json": redact_config_secrets(source.config_json or {}),
         "allowed_roles": source.allowed_roles or [],
         "ingest_key_prefix": source.ingest_key_prefix,
         "last_seen_at": source.last_seen_at.isoformat() if source.last_seen_at else None,

@@ -13,10 +13,12 @@ from app.schemas.logs import LogIngestSchema
 from app.services.audit_service import record_audit_event
 from app.services.ingestion_service import (
     create_ingestion_batch,
+    get_accessible_source_ids,
     parse_uploaded_file_records,
     sanitize_upload_filename,
     serialize_batch,
     serialize_security_event,
+    user_can_access_source,
 )
 from app.tasks.ingestion_tasks import dispatch_ingestion_batch
 from app.utils.auth_decorators import require_permissions
@@ -27,12 +29,8 @@ logs_bp = Blueprint("logs", __name__, url_prefix="/logs")
 
 
 def _authorize_user_for_source(source: LogSource) -> bool:
-    """Verify the authenticated user's roles permit ingestion to this source."""
-    user_roles = set(g.current_user.get_role_names())
-    if "admin" in user_roles:
-        return True
-    allowed = set(source.allowed_roles or [])
-    return bool(user_roles.intersection(allowed))
+    """Verify the authenticated user is permitted to access/ingest for this source."""
+    return user_can_access_source(g.current_user, source, require_write=False)
 
 
 @logs_bp.post("/ingest")
@@ -180,7 +178,12 @@ def list_batches():
     status = request.args.get("status", type=str)
 
     query = IngestionBatch.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        query = query.filter(IngestionBatch.source_id.in_(accessible_ids))
     if source_id:
+        if accessible_ids is not None and source_id not in accessible_ids:
+            return error_response("FORBIDDEN", "Not authorized for this log source", 403)
         query = query.filter(IngestionBatch.source_id == source_id)
     if status:
         query = query.filter(IngestionBatch.status == status)
@@ -198,20 +201,26 @@ def list_batches():
 @logs_bp.get("/batches/<int:batch_id>")
 @require_permissions("logs:read")
 def get_batch(batch_id: int):
-    """Retrieve a single ingestion batch status."""
+    """Retrieve a single ingestion batch status if authorized."""
     batch = db.session.get(IngestionBatch, batch_id)
     if not batch:
         return error_response("NOT_FOUND", "Ingestion batch not found", 404)
+    source = db.session.get(LogSource, batch.source_id)
+    if not source or not _authorize_user_for_source(source):
+        return error_response("FORBIDDEN", "Not authorized to access this batch", 403)
     return success_response(data={"batch": serialize_batch(batch)}, status_code=200)
 
 
 @logs_bp.post("/batches/<int:batch_id>/retry")
 @require_permissions("logs:ingest")
 def retry_batch(batch_id: int):
-    """Retry processing for a failed or pending ingestion batch."""
+    """Retry processing for a failed or pending ingestion batch if authorized."""
     batch = db.session.get(IngestionBatch, batch_id)
     if not batch:
         return error_response("NOT_FOUND", "Ingestion batch not found", 404)
+    source = db.session.get(LogSource, batch.source_id)
+    if not source or not _authorize_user_for_source(source):
+        return error_response("FORBIDDEN", "Not authorized to retry this batch", 403)
     dispatch_ingestion_batch(batch.id)
     db.session.refresh(batch)
     return success_response(data={"batch": serialize_batch(batch)}, status_code=200)
@@ -220,10 +229,13 @@ def retry_batch(batch_id: int):
 @logs_bp.get("/batches/<int:batch_id>/errors")
 @require_permissions("logs:read")
 def list_batch_errors(batch_id: int):
-    """Inspect parsing errors recorded for an ingestion batch."""
+    """Inspect parsing errors recorded for an authorized ingestion batch."""
     batch = db.session.get(IngestionBatch, batch_id)
     if not batch:
         return error_response("NOT_FOUND", "Ingestion batch not found", 404)
+    source = db.session.get(LogSource, batch.source_id)
+    if not source or not _authorize_user_for_source(source):
+        return error_response("FORBIDDEN", "Not authorized to inspect this batch", 403)
 
     page = max(1, request.args.get("page", 1, type=int))
     per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
@@ -256,27 +268,33 @@ def list_batch_errors(batch_id: int):
 @logs_bp.get("/stats")
 @require_permissions("logs:read")
 def ingestion_stats():
-    """Return aggregated ingestion, severity, and source statistics."""
-    total_events = db.session.query(func.count(SecurityEvent.id)).scalar() or 0
-    total_batches = db.session.query(func.count(IngestionBatch.id)).scalar() or 0
-    total_errors = db.session.query(func.count(ParsingError.id)).scalar() or 0
-    active_sources = (
-        db.session.query(func.count(LogSource.id)).filter(LogSource.is_active.is_(True)).scalar()
-        or 0
-    )
+    """Return aggregated ingestion, severity, and source statistics scoped to user access."""
+    accessible_ids = get_accessible_source_ids(g.current_user)
 
-    sev_rows = (
-        db.session.query(SecurityEvent.severity, func.count(SecurityEvent.id))
-        .group_by(SecurityEvent.severity)
-        .all()
-    )
+    ev_q = db.session.query(func.count(SecurityEvent.id))
+    batch_q = db.session.query(func.count(IngestionBatch.id))
+    err_q = db.session.query(func.count(ParsingError.id))
+    src_q = db.session.query(func.count(LogSource.id)).filter(LogSource.is_active.is_(True))
+    sev_q = db.session.query(SecurityEvent.severity, func.count(SecurityEvent.id))
+    cat_q = db.session.query(SecurityEvent.event_category, func.count(SecurityEvent.id))
+
+    if accessible_ids is not None:
+        ev_q = ev_q.filter(SecurityEvent.source_id.in_(accessible_ids))
+        batch_q = batch_q.filter(IngestionBatch.source_id.in_(accessible_ids))
+        err_q = err_q.filter(ParsingError.source_id.in_(accessible_ids))
+        src_q = src_q.filter(LogSource.id.in_(accessible_ids))
+        sev_q = sev_q.filter(SecurityEvent.source_id.in_(accessible_ids))
+        cat_q = cat_q.filter(SecurityEvent.source_id.in_(accessible_ids))
+
+    total_events = ev_q.scalar() or 0
+    total_batches = batch_q.scalar() or 0
+    total_errors = err_q.scalar() or 0
+    active_sources = src_q.scalar() or 0
+
+    sev_rows = sev_q.group_by(SecurityEvent.severity).all()
     by_severity = {sev: count for sev, count in sev_rows}
 
-    cat_rows = (
-        db.session.query(SecurityEvent.event_category, func.count(SecurityEvent.id))
-        .group_by(SecurityEvent.event_category)
-        .all()
-    )
+    cat_rows = cat_q.group_by(SecurityEvent.event_category).all()
     by_category = {cat: count for cat, count in cat_rows}
 
     return success_response(
@@ -300,7 +318,12 @@ def list_events():
     per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
 
     query = SecurityEvent.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        query = query.filter(SecurityEvent.source_id.in_(accessible_ids))
     if source_id := request.args.get("source_id", type=int):
+        if accessible_ids is not None and source_id not in accessible_ids:
+            return error_response("FORBIDDEN", "Not authorized for this log source", 403)
         query = query.filter(SecurityEvent.source_id == source_id)
     if severity := request.args.get("severity", type=str):
         query = query.filter(SecurityEvent.severity == severity.lower())
@@ -345,8 +368,11 @@ def list_events():
 @logs_bp.get("/<int:event_id>")
 @require_permissions("logs:read")
 def get_event_detail(event_id: int):
-    """Retrieve full details for a single normalized security event."""
+    """Retrieve full details for a single normalized security event if authorized."""
     event = db.session.get(SecurityEvent, event_id)
     if not event:
         return error_response("NOT_FOUND", "Security event not found", 404)
+    source = db.session.get(LogSource, event.source_id)
+    if not source or not _authorize_user_for_source(source):
+        return error_response("FORBIDDEN", "Not authorized to access this security event", 403)
     return success_response(data={"event": serialize_security_event(event)}, status_code=200)
