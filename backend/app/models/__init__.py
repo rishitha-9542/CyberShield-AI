@@ -16,6 +16,7 @@ from app.models.logs import (
     ParsingError,
     SecurityEvent,
 )
+from app.models.ml import AnomalyDetectionResult, MLModel, MLModelVersion, ModelTrainingRun
 from app.models.rbac import Permission, Role, role_permissions, user_roles
 from app.models.soc import (
     CaseActivity,
@@ -43,7 +44,11 @@ __all__ = [
     "Alert",
     "AlertHistory",
     "AlertNote",
+    "AnomalyDetectionResult",
     "AuditLog",
+    "MLModel",
+    "MLModelVersion",
+    "ModelTrainingRun",
     "CaseActivity",
     "CaseAssignmentHistory",
     "CaseComment",

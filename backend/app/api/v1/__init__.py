@@ -9,6 +9,7 @@ from app.api.v1.health import health_bp
 from app.api.v1.incidents import incidents_bp
 from app.api.v1.investigations import investigations_bp
 from app.api.v1.logs import logs_bp
+from app.api.v1.ml import ml_bp
 from app.api.v1.monitoring import monitoring_bp
 from app.api.v1.notifications import notifications_bp
 from app.api.v1.roles import roles_bp
@@ -25,6 +26,7 @@ api_v1_bp.register_blueprint(roles_bp)
 api_v1_bp.register_blueprint(audit_bp)
 api_v1_bp.register_blueprint(sources_bp)
 api_v1_bp.register_blueprint(logs_bp)
+api_v1_bp.register_blueprint(ml_bp)
 api_v1_bp.register_blueprint(rules_bp)
 api_v1_bp.register_blueprint(alerts_bp)
 api_v1_bp.register_blueprint(monitoring_bp)
