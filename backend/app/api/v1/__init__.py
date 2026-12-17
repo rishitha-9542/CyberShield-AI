@@ -16,6 +16,7 @@ from app.api.v1.roles import roles_bp
 from app.api.v1.rules import rules_bp
 from app.api.v1.sla import sla_bp
 from app.api.v1.sources import sources_bp
+from app.api.v1.threat_intel import ti_bp
 from app.api.v1.users import users_bp
 
 api_v1_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
@@ -35,3 +36,4 @@ api_v1_bp.register_blueprint(investigations_bp)
 api_v1_bp.register_blueprint(cases_bp)
 api_v1_bp.register_blueprint(notifications_bp)
 api_v1_bp.register_blueprint(sla_bp)
+api_v1_bp.register_blueprint(ti_bp)
