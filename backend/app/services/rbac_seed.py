@@ -1,0 +1,81 @@
+"""Idempotent RBAC role and permission seeding."""
+
+from app.extensions import db
+from app.models.rbac import Permission, Role
+
+DEFAULT_PERMISSIONS = {
+    "profile:read": "Read own user profile",
+    "profile:write": "Update own user profile and password",
+    "mfa:manage": "Enroll, verify, and disable own MFA",
+    "users:read": "View user accounts",
+    "users:write": "Create, update, and deactivate user accounts",
+    "roles:read": "View roles and permissions",
+    "roles:write": "Create roles and assign permissions",
+    "audit:read": "Query security audit logs",
+    "logs:read": "View normalized security logs",
+    "alerts:read": "View security alerts",
+    "alerts:triage": "Acknowledge and triage security alerts",
+    "rules:write": "Create and update detection rules",
+}
+
+ROLE_PERMISSION_MATRIX = {
+    "admin": list(DEFAULT_PERMISSIONS.keys()),
+    "security_engineer": [
+        "profile:read",
+        "profile:write",
+        "mfa:manage",
+        "logs:read",
+        "alerts:read",
+        "alerts:triage",
+        "rules:write",
+        "roles:read",
+    ],
+    "security_analyst": [
+        "profile:read",
+        "profile:write",
+        "mfa:manage",
+        "logs:read",
+        "alerts:read",
+        "alerts:triage",
+    ],
+    "viewer": [
+        "profile:read",
+        "profile:write",
+        "mfa:manage",
+        "logs:read",
+        "alerts:read",
+    ],
+}
+
+ROLE_DESCRIPTIONS = {
+    "admin": "Full platform, user, RBAC, and audit administration",
+    "security_engineer": "Detection engineering, rule tuning, and SOC operations",
+    "security_analyst": "SOC monitoring, alert triage, and investigation",
+    "viewer": "Read-only monitoring access",
+}
+
+
+def seed_rbac() -> None:
+    """Create default permissions and system roles if they do not exist."""
+    perm_map: dict[str, Permission] = {}
+    for code, desc in DEFAULT_PERMISSIONS.items():
+        perm = Permission.query.filter_by(code=code).first()
+        if not perm:
+            perm = Permission(code=code, description=desc)
+            db.session.add(perm)
+        perm_map[code] = perm
+
+    db.session.flush()
+
+    for role_name, perm_codes in ROLE_PERMISSION_MATRIX.items():
+        role = Role.query.filter_by(name=role_name).first()
+        if not role:
+            role = Role(
+                name=role_name,
+                description=ROLE_DESCRIPTIONS.get(role_name, ""),
+                is_system=True,
+            )
+            db.session.add(role)
+        role.permissions = [perm_map[code] for code in perm_codes]
+
+    db.session.commit()
