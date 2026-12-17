@@ -1,6 +1,7 @@
 """API v1 blueprint registration."""
 
 from flask import Blueprint
+from app.api.v1.ai_assistant import ai_bp
 from app.api.v1.alerts import alerts_bp
 from app.api.v1.audit import audit_bp
 from app.api.v1.auth import auth_bp
@@ -39,3 +40,4 @@ api_v1_bp.register_blueprint(notifications_bp)
 api_v1_bp.register_blueprint(sla_bp)
 api_v1_bp.register_blueprint(ti_bp)
 api_v1_bp.register_blueprint(correlation_bp)
+api_v1_bp.register_blueprint(ai_bp)

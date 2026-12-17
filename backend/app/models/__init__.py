@@ -1,5 +1,6 @@
 """SQLAlchemy ORM models for CyberShield AI."""
 
+from app.models.ai_assistant import AIMessage, AIProviderConfig, AIResponseEvidence, AISession
 from app.models.audit import AuditLog
 from app.models.correlation import CorrelationEvidence, CorrelationGroup, CorrelationRule
 from app.models.detection import (
@@ -43,6 +44,10 @@ from app.models.token import RefreshToken, RevokedAccessToken
 from app.models.user import User
 
 __all__ = [
+    "AIMessage",
+    "AIProviderConfig",
+    "AIResponseEvidence",
+    "AISession",
     "Alert",
     "AlertHistory",
     "AlertNote",
