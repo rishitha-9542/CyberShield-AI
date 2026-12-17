@@ -33,6 +33,10 @@ def create_app(config_name: str | None = None) -> Flask:
     _register_error_handlers(app)
     _register_security_headers(app)
 
+    from app.services.observability_service import register_observability_hooks
+
+    register_observability_hooks(app)
+
     return app
 
 

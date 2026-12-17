@@ -16,6 +16,7 @@ from app.api.v1.logs import logs_bp
 from app.api.v1.ml import ml_bp
 from app.api.v1.monitoring import monitoring_bp
 from app.api.v1.notifications import notifications_bp
+from app.api.v1.observability import observability_bp
 from app.api.v1.remediation import remediation_bp
 from app.api.v1.reports import reports_bp
 from app.api.v1.roles import roles_bp
@@ -51,3 +52,4 @@ api_v1_bp.register_blueprint(remediation_bp)
 api_v1_bp.register_blueprint(compliance_bp)
 api_v1_bp.register_blueprint(reports_bp)
 api_v1_bp.register_blueprint(integrations_bp)
+api_v1_bp.register_blueprint(observability_bp)
