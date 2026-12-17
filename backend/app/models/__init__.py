@@ -18,6 +18,12 @@ from app.models.detection import (
     DetectionRule,
     RiskAssessment,
 )
+from app.models.integration import (
+    IntegrationConfig,
+    IntegrationExecution,
+    WebhookDeliveryNonce,
+    WebhookSubscription,
+)
 from app.models.logs import (
     EventProcessingStatus,
     IngestionBatch,
@@ -97,6 +103,8 @@ __all__ = [
     "IncidentAlert",
     "IncidentAssignmentHistory",
     "IngestionBatch",
+    "IntegrationConfig",
+    "IntegrationExecution",
     "Investigation",
     "InvestigationEvidence",
     "InvestigationFinding",
@@ -128,6 +136,8 @@ __all__ = [
     "VulnerabilityAsset",
     "VulnerabilityException",
     "VulnerabilityReference",
+    "WebhookDeliveryNonce",
+    "WebhookSubscription",
     "role_permissions",
     "user_roles",
 ]

@@ -8,6 +8,14 @@ import { ProfileMfaPage } from "./features/auth/ProfileMfaPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { DetectionResultsPage } from "./features/detection/DetectionResultsPage";
 import { DetectionRulesPage } from "./features/detection/DetectionRulesPage";
+import { AssetRiskPage } from "./features/enterprise/AssetRiskPage";
+import { ComplianceAssessmentsPage } from "./features/enterprise/ComplianceAssessmentsPage";
+import { ComplianceFrameworksPage } from "./features/enterprise/ComplianceFrameworksPage";
+import { EnterpriseDashboardPage } from "./features/enterprise/EnterpriseDashboardPage";
+import { EnterpriseIntegrationsPage } from "./features/enterprise/EnterpriseIntegrationsPage";
+import { EnterpriseReportsPage } from "./features/enterprise/EnterpriseReportsPage";
+import { RemediationPage } from "./features/enterprise/RemediationPage";
+import { VulnerabilitiesPage } from "./features/enterprise/VulnerabilitiesPage";
 import { AIAssistantPage } from "./features/intelligence/AIAssistantPage";
 import { AIDashboardPage } from "./features/intelligence/AIDashboardPage";
 import { CorrelationExplorerPage } from "./features/intelligence/CorrelationExplorerPage";
@@ -259,6 +267,86 @@ export const App: React.FC = () => {
           <ProtectedRoute requiredPermission="users:read">
             <SocLayout>
               <AdminUsersPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/enterprise/dashboard"
+        element={
+          <ProtectedRoute requiredPermission="vuln:read">
+            <SocLayout>
+              <EnterpriseDashboardPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vulnerabilities"
+        element={
+          <ProtectedRoute requiredPermission="vuln:read">
+            <SocLayout>
+              <VulnerabilitiesPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/remediation"
+        element={
+          <ProtectedRoute requiredPermission="remediation:read">
+            <SocLayout>
+              <RemediationPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/enterprise/asset-risk"
+        element={
+          <ProtectedRoute requiredPermission="remediation:read">
+            <SocLayout>
+              <AssetRiskPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/compliance/frameworks"
+        element={
+          <ProtectedRoute requiredPermission="compliance:read">
+            <SocLayout>
+              <ComplianceFrameworksPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/compliance/assessments"
+        element={
+          <ProtectedRoute requiredPermission="compliance:read">
+            <SocLayout>
+              <ComplianceAssessmentsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/enterprise/reports"
+        element={
+          <ProtectedRoute requiredPermission="reports:read">
+            <SocLayout>
+              <EnterpriseReportsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/enterprise/integrations"
+        element={
+          <ProtectedRoute requiredPermission="integrations:read">
+            <SocLayout>
+              <EnterpriseIntegrationsPage />
             </SocLayout>
           </ProtectedRoute>
         }

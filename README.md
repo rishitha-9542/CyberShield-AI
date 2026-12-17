@@ -27,3 +27,10 @@ All capabilities in CyberShield AI are strictly defensive and authorized for Sec
 - [Database Design](docs/DATABASE_DESIGN.md)
 - [API Specification](docs/API_SPEC.md)
 - [Security Policy](docs/SECURITY_POLICY.md)
+
+## Phase 7: Enterprise Operations, Vulnerability Management & Compliance
+- **Vulnerability Management** (`/api/v1/vulnerabilities`): CVE format & CVSS 0.0-10.0 validation, affected asset mapping, authorized batch imports with CVE deduplication, transparent risk prioritization, and separation-of-duties exception approvals.
+- **Remediation & Asset Risk** (`/api/v1/remediation/tasks`, `/api/v1/asset-risk`): Mandatory verification evidence before task closure, time-bound risk acceptances, overdue tracking, and composite asset risk profiles integrating vulnerabilities, alerts, incidents, ML anomalies, and TI matches.
+- **Compliance Management** (`/api/v1/compliance`): Seeded ISO/IEC 27001, NIST CSF, and CIS Controls structures, assessment workflows, evidence provenance, gap mapping, and documented readiness score methodology (explicitly distinguishing internal assessments from formal certification).
+- **Enterprise Reporting** (`/api/v1/reports`): Live-DB reports across 8 domains with date/asset filters, CSV formula neutralization, PDF-1.4 export, and Celery scheduled generation.
+- **Enterprise Integrations & Frontend** (`/api/v1/integrations`, `/enterprise/*`, `/vulnerabilities`, `/remediation`, `/compliance/*`): Fernet-encrypted credentials, SSRF URL validation, HMAC-SHA256 webhook verification with replay protection, and 8 responsive React pages.

@@ -17,3 +17,9 @@ CyberShield AI is strictly a **defensive** cybersecurity monitoring and Security
 - **Input Validation**: Strict Marshmallow/Pydantic schemas rejecting unknown fields on all `/api/v1/*` endpoints.
 - **Secrets Management**: Zero hardcoded credentials; all secrets injected via environment variables.
 - **Static Security Analysis**: `bandit` and `npm audit` / ESLint security checks enforced in CI.
+
+## Phase 7 Enterprise Security Controls
+- **Vulnerability & Risk Separation of Duties**: Risk exceptions (`VulnerabilityException`) and time-bound risk acceptances (`RiskAcceptance`) require `remediation:approve` and block self-approval for non-admin users. Remediation closures require non-empty verification evidence via `/remediation/tasks/<id>/verify`.
+- **Integration SSRF & Secret Protection**: Integration `endpoint_url` and webhook `target_url` are validated against loopback/private/link-local IP ranges. Integration credentials and webhook signing secrets are Fernet-encrypted at rest and never returned in API responses; nested `config_json` secrets are recursively redacted.
+- **Webhook Integrity & Replay Prevention**: Inbound webhook deliveries require valid `X-CyberShield-Signature` HMAC-SHA256 digests (`hmac.compare_digest`) and unique `X-CyberShield-Delivery` nonces (`webhook_delivery_nonces`).
+- **CSV Export Hardening**: All exported CSV cells neutralize leading `=`, `+`, `-`, `@`, `\t`, and `\r` characters to prevent spreadsheet formula injection.

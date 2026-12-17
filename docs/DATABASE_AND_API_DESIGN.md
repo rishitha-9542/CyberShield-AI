@@ -152,3 +152,7 @@ erDiagram
 | `GET` | `/audit/logs` | Query immutable platform audit trail | `admin`, `manager` |
 | `GET` | `/reports/compliance` | Export SOC2/NIST/ISO summary report | `manager`, `admin` |
 | `GET` | `/health` | Liveness & readiness (MySQL, Redis, Celery) | Public / Monitoring |
+
+## Phase 7 Database & API Extensions (PRs #16–#20)
+- **Migrations**: `ebc598eda221` (vulnerabilities), `3fe5680cc7d7` (remediation & asset risk), `324ee24cf87f` (compliance), `73b16ab30df9` (reporting), `8b9fe709147c` (integrations & webhooks).
+- **Endpoints**: `/api/v1/vulnerabilities*`, `/api/v1/remediation/*`, `/api/v1/asset-risk*`, `/api/v1/compliance/*`, `/api/v1/reports*`, `/api/v1/integrations*`, `/api/v1/enterprise/dashboard`.
