@@ -20,6 +20,10 @@ import {
   UserCheck,
   Users,
   LogOut,
+  BrainCircuit,
+  Cpu,
+  Globe,
+  GitMerge,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -44,6 +48,26 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
           <Link to="/" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Activity className="w-4 h-4 text-soc-accent" />
             <span>SOC Monitoring</span>
+          </Link>
+          <Link to="/ai/dashboard" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <BrainCircuit className="w-4 h-4 text-soc-accent" />
+            <span>AI Intelligence</span>
+          </Link>
+          <Link to="/ai/ml" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Cpu className="w-4 h-4 text-soc-accent" />
+            <span>ML Anomalies</span>
+          </Link>
+          <Link to="/ai/threat-intel" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Globe className="w-4 h-4 text-soc-accent" />
+            <span>Threat Intel & IOCs</span>
+          </Link>
+          <Link to="/ai/correlation" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <GitMerge className="w-4 h-4 text-soc-accent" />
+            <span>Correlation</span>
+          </Link>
+          <Link to="/ai/assistant" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <BrainCircuit className="w-4 h-4 text-soc-accent" />
+            <span>AI Assistant</span>
           </Link>
           <Link to="/soc/operations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Flame className="w-4 h-4 text-soc-accent" />

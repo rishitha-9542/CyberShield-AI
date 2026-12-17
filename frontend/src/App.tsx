@@ -8,6 +8,11 @@ import { ProfileMfaPage } from "./features/auth/ProfileMfaPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { DetectionResultsPage } from "./features/detection/DetectionResultsPage";
 import { DetectionRulesPage } from "./features/detection/DetectionRulesPage";
+import { AIAssistantPage } from "./features/intelligence/AIAssistantPage";
+import { AIDashboardPage } from "./features/intelligence/AIDashboardPage";
+import { CorrelationExplorerPage } from "./features/intelligence/CorrelationExplorerPage";
+import { MLAnomalyPage } from "./features/intelligence/MLAnomalyPage";
+import { ThreatIntelPage } from "./features/intelligence/ThreatIntelPage";
 import { BatchesPage } from "./features/logs/BatchesPage";
 import { IngestionStatsPage } from "./features/logs/IngestionStatsPage";
 import { LogExplorerPage } from "./features/logs/LogExplorerPage";
@@ -34,6 +39,56 @@ export const App: React.FC = () => {
           <ProtectedRoute requiredPermission="risk:read">
             <SocLayout>
               <MonitoringDashboardPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai/dashboard"
+        element={
+          <ProtectedRoute requiredPermission="ml:read">
+            <SocLayout>
+              <AIDashboardPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai/ml"
+        element={
+          <ProtectedRoute requiredPermission="ml:read">
+            <SocLayout>
+              <MLAnomalyPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai/threat-intel"
+        element={
+          <ProtectedRoute requiredPermission="ti:read">
+            <SocLayout>
+              <ThreatIntelPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai/correlation"
+        element={
+          <ProtectedRoute requiredPermission="rules:read">
+            <SocLayout>
+              <CorrelationExplorerPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai/assistant"
+        element={
+          <ProtectedRoute requiredPermission="ai:read">
+            <SocLayout>
+              <AIAssistantPage />
             </SocLayout>
           </ProtectedRoute>
         }
