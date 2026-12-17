@@ -1,6 +1,14 @@
 """SQLAlchemy ORM models for CyberShield AI."""
 
 from app.models.audit import AuditLog
+from app.models.detection import (
+    Alert,
+    AlertHistory,
+    AlertNote,
+    DetectionResult,
+    DetectionRule,
+    RiskAssessment,
+)
 from app.models.logs import (
     EventProcessingStatus,
     IngestionBatch,
@@ -13,7 +21,12 @@ from app.models.token import RefreshToken, RevokedAccessToken
 from app.models.user import User
 
 __all__ = [
+    "Alert",
+    "AlertHistory",
+    "AlertNote",
     "AuditLog",
+    "DetectionResult",
+    "DetectionRule",
     "EventProcessingStatus",
     "IngestionBatch",
     "LogSource",
@@ -21,6 +34,7 @@ __all__ = [
     "Permission",
     "RefreshToken",
     "RevokedAccessToken",
+    "RiskAssessment",
     "Role",
     "SecurityEvent",
     "User",
