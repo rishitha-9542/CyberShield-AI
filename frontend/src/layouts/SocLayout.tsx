@@ -1,18 +1,15 @@
 import React from "react";
-import { Shield, Activity, AlertTriangle, FileText, BrainCircuit } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Shield, Activity, UserCheck, Users, LogOut } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 interface SocLayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
-  { label: "SOC Overview", icon: Activity },
-  { label: "Live Alerts", icon: AlertTriangle },
-  { label: "Log Explorer", icon: FileText },
-  { label: "AI Assistant", icon: BrainCircuit },
-];
-
 export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
+  const { user, logout, hasPermission } = useAuth();
+
   return (
     <div className="min-h-screen flex bg-soc-bg text-slate-100">
       <aside className="w-64 border-r border-soc-border bg-soc-panel p-4 flex flex-col">
@@ -24,18 +21,44 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
           </div>
         </div>
         <nav className="mt-6 space-y-1 flex-1" aria-label="Main Navigation">
-          {NAV_ITEMS.map(({ label, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white cursor-pointer transition"
+          <Link
+            to="/"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <Activity className="w-4 h-4 text-soc-accent" />
+            <span>SOC Overview</span>
+          </Link>
+          <Link
+            to="/profile"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <UserCheck className="w-4 h-4 text-soc-accent" />
+            <span>Profile & MFA</span>
+          </Link>
+          {hasPermission("users:read") && (
+            <Link
+              to="/admin"
+              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
             >
-              <Icon className="w-4 h-4 text-soc-accent" />
-              <span>{label}</span>
-            </div>
-          ))}
+              <Users className="w-4 h-4 text-soc-accent" />
+              <span>Users & Audit</span>
+            </Link>
+          )}
         </nav>
-        <div className="pt-4 border-t border-soc-border text-xs text-slate-500">
-          v0.1.0 • Defensive Mode
+        <div className="pt-4 border-t border-soc-border space-y-2">
+          {user && (
+            <div className="text-xs text-slate-400">
+              <div className="text-slate-200 font-medium">{user.username}</div>
+              <div>{user.roles.join(", ")}</div>
+            </div>
+          )}
+          <button
+            onClick={() => logout()}
+            className="flex items-center gap-2 text-xs text-slate-400 hover:text-white"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </aside>
       <main className="flex-1 p-6 overflow-auto">{children}</main>

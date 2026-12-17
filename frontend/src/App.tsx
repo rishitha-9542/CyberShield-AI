@@ -1,40 +1,74 @@
 import React from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { AdminUsersPage } from "./features/admin/AdminUsersPage";
+import { LoginPage } from "./features/auth/LoginPage";
+import { ProfileMfaPage } from "./features/auth/ProfileMfaPage";
+import { RegisterPage } from "./features/auth/RegisterPage";
 import { SocLayout } from "./layouts/SocLayout";
+
+const SocDashboard: React.FC = () => (
+  <>
+    <header className="mb-6">
+      <h2 className="text-2xl font-semibold text-white">Security Operations Center</h2>
+      <p className="text-sm text-slate-400">
+        Real-time defensive telemetry, ML anomaly detection, and incident response.
+      </p>
+    </header>
+    <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
+        <p className="text-xs uppercase tracking-wider text-slate-400">Platform Status</p>
+        <p className="mt-2 text-xl font-semibold text-soc-low">Operational</p>
+      </div>
+      <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
+        <p className="text-xs uppercase tracking-wider text-slate-400">Detection Engine</p>
+        <p className="mt-2 text-xl font-semibold text-soc-accent">Rules + Scikit-learn</p>
+      </div>
+      <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
+        <p className="text-xs uppercase tracking-wider text-slate-400">Security Posture</p>
+        <p className="mt-2 text-xl font-semibold text-white">Defensive Only</p>
+      </div>
+    </section>
+  </>
+);
 
 export const App: React.FC = () => {
   return (
-    <SocLayout>
-      <header className="mb-6">
-        <h2 className="text-2xl font-semibold text-white">
-          Security Operations Center
-        </h2>
-        <p className="text-sm text-slate-400">
-          Real-time defensive telemetry, ML anomaly detection, and incident response.
-        </p>
-      </header>
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400">
-            Platform Status
-          </p>
-          <p className="mt-2 text-xl font-semibold text-soc-low">Operational</p>
-        </div>
-        <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400">
-            Detection Engine
-          </p>
-          <p className="mt-2 text-xl font-semibold text-soc-accent">
-            Rules + Scikit-learn
-          </p>
-        </div>
-        <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400">
-            Security Posture
-          </p>
-          <p className="mt-2 text-xl font-semibold text-white">Defensive Only</p>
-        </div>
-      </section>
-    </SocLayout>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <SocLayout>
+              <SocDashboard />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <SocLayout>
+              <ProfileMfaPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute requiredPermission="users:read">
+            <SocLayout>
+              <AdminUsersPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 };
 
