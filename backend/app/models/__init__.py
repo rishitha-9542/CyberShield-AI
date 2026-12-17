@@ -1,6 +1,7 @@
 """SQLAlchemy ORM models for CyberShield AI."""
 
 from app.models.audit import AuditLog
+from app.models.correlation import CorrelationEvidence, CorrelationGroup, CorrelationRule
 from app.models.detection import (
     Alert,
     AlertHistory,
@@ -54,6 +55,9 @@ __all__ = [
     "CaseAssignmentHistory",
     "CaseComment",
     "CaseIncident",
+    "CorrelationEvidence",
+    "CorrelationGroup",
+    "CorrelationRule",
     "DetectionResult",
     "DetectionRule",
     "EventProcessingStatus",
