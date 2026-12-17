@@ -37,6 +37,9 @@ DEFAULT_PERMISSIONS = {
     "ml:write": "Train, configure, and run ML anomaly models",
     "ti:read": "View threat intelligence feeds, IOCs, and matches",
     "ti:write": "Manage threat intelligence feeds, IOCs, and sync jobs",
+    "ai:read": "View AI assistant sessions and grounded responses",
+    "ai:write": "Query AI Security Assistant and generate summaries",
+    "ai:admin": "Configure AI provider settings",
 }
 
 ROLE_PERMISSION_MATRIX = {
@@ -70,6 +73,8 @@ ROLE_PERMISSION_MATRIX = {
         "ml:write",
         "ti:read",
         "ti:write",
+        "ai:read",
+        "ai:write",
         "roles:read",
     ],
     "security_analyst": [
@@ -96,6 +101,8 @@ ROLE_PERMISSION_MATRIX = {
         "notifications:write",
         "ml:read",
         "ti:read",
+        "ai:read",
+        "ai:write",
     ],
     "viewer": [
         "profile:read",
@@ -114,6 +121,7 @@ ROLE_PERMISSION_MATRIX = {
         "notifications:write",
         "ml:read",
         "ti:read",
+        "ai:read",
     ],
 }
 
