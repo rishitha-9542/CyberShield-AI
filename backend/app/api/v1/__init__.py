@@ -5,6 +5,7 @@ from app.api.v1.alerts import alerts_bp
 from app.api.v1.audit import audit_bp
 from app.api.v1.auth import auth_bp
 from app.api.v1.cases import cases_bp
+from app.api.v1.correlation import correlation_bp
 from app.api.v1.health import health_bp
 from app.api.v1.incidents import incidents_bp
 from app.api.v1.investigations import investigations_bp
@@ -37,3 +38,4 @@ api_v1_bp.register_blueprint(cases_bp)
 api_v1_bp.register_blueprint(notifications_bp)
 api_v1_bp.register_blueprint(sla_bp)
 api_v1_bp.register_blueprint(ti_bp)
+api_v1_bp.register_blueprint(correlation_bp)
