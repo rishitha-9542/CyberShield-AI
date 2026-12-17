@@ -33,5 +33,5 @@ Thumbs.db
 
 # Logs & Runtime
 *.log
-logs/
-tmp/
+/logs/
+/tmp/

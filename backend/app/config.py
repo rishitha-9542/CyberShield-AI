@@ -35,6 +35,9 @@ class BaseConfig:
     ]
     MODEL_REGISTRY_DIR = os.getenv("MODEL_REGISTRY_DIR", "./models_store")
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB upload cap
+    MAX_LOG_UPLOAD_BYTES = int(os.getenv("MAX_LOG_UPLOAD_BYTES", str(5 * 1024 * 1024)))
+    MAX_BATCH_EVENTS = int(os.getenv("MAX_BATCH_EVENTS", "1000"))
+    CELERY_TASK_ALWAYS_EAGER = os.getenv("CELERY_TASK_ALWAYS_EAGER", "false").lower() == "true"
 
 
 class DevelopmentConfig(BaseConfig):
@@ -54,6 +57,7 @@ class TestingConfig(BaseConfig):
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")
     SQLALCHEMY_ENGINE_OPTIONS = {}
     REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
+    CELERY_TASK_ALWAYS_EAGER = True
 
 
 class ProductionConfig(BaseConfig):
