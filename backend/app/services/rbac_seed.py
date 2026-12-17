@@ -33,6 +33,8 @@ DEFAULT_PERMISSIONS = {
     "sla:write": "Create and update SLA policies",
     "notifications:read": "View own notifications and preferences",
     "notifications:write": "Manage own notification read state and preferences",
+    "ml:read": "View ML models, evaluations, and anomaly results",
+    "ml:write": "Train, configure, and run ML anomaly models",
 }
 
 ROLE_PERMISSION_MATRIX = {
@@ -62,6 +64,8 @@ ROLE_PERMISSION_MATRIX = {
         "sla:write",
         "notifications:read",
         "notifications:write",
+        "ml:read",
+        "ml:write",
         "roles:read",
     ],
     "security_analyst": [
@@ -86,6 +90,7 @@ ROLE_PERMISSION_MATRIX = {
         "sla:read",
         "notifications:read",
         "notifications:write",
+        "ml:read",
     ],
     "viewer": [
         "profile:read",
@@ -102,6 +107,7 @@ ROLE_PERMISSION_MATRIX = {
         "sla:read",
         "notifications:read",
         "notifications:write",
+        "ml:read",
     ],
 }
 
