@@ -8,6 +8,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
@@ -122,7 +123,10 @@ class SecurityEvent(db.Model):
     """Normalized Common Security Event Schema record."""
 
     __tablename__ = "security_events"
-    __table_args__ = (UniqueConstraint("source_id", "event_hash", name="uq_event_source_hash"),)
+    __table_args__ = (
+        UniqueConstraint("source_id", "event_hash", name="uq_event_source_hash"),
+        Index("ix_security_events_source_ts", "source_id", "event_timestamp"),
+    )
 
     id = Column(Integer, primary_key=True)
     event_uuid = Column(

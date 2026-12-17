@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
@@ -90,6 +91,7 @@ class Alert(db.Model):
     """Security alert generated from detection results with deduplication."""
 
     __tablename__ = "alerts"
+    __table_args__ = (Index("ix_alerts_source_status", "source_id", "status"),)
 
     id = Column(Integer, primary_key=True)
     alert_uuid = Column(
