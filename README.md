@@ -14,10 +14,11 @@ AI-powered defensive cybersecurity monitoring platform for real-time log analysi
 ## Defensive-Only Mandate
 All capabilities in CyberShield AI are strictly defensive and authorized for Security Operations Center (SOC) monitoring, detection, triage, and incident response.
 
-## Implemented Capabilities (Phases 1–4)
+## Implemented Capabilities (Phases 1–5)
 - **Authentication & RBAC**: Argon2id passwords, JWT access/refresh rotation with reuse detection, TOTP MFA + recovery codes, 4 roles (`admin`, `security_engineer`, `security_analyst`, `viewer`), and immutable audit logging.
 - **Log Ingestion & Normalization**: Authorized log source management, REST/file-upload ingestion, 5-parser modular registry (`json`, `syslog`, `linux_auth`, `windows_event`, `generic_app`), Celery async processing, and SHA-256 deduplication.
 - **SIEM Monitoring, Rule Detection & Alerts**: Deterministic match, threshold, and sequence correlation rules; deduplicated alert lifecycle (`new` → `acknowledged` → `investigating` → `resolved` / `false_positive`); analyst notes/history; transparent risk scoring; and Recharts monitoring dashboards.
+- **SOC Operations, Cases, Investigations, SLAs & Notifications**: Full incident lifecycle with duplicate-alert prevention, structured investigation workspaces (separating observed evidence from hypotheses), multi-incident case management, elapsed-time SLA tracking, and Celery-backed in-app notifications.
 
 ## Documentation
 - [Software Requirements Specification](docs/SRS.md)

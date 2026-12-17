@@ -15,6 +15,12 @@ import { LogSourcesPage } from "./features/logs/LogSourcesPage";
 import { LogUploadPage } from "./features/logs/LogUploadPage";
 import { MonitoringDashboardPage } from "./features/monitoring/MonitoringDashboardPage";
 import { RiskOverviewPage } from "./features/monitoring/RiskOverviewPage";
+import { CasesPage } from "./features/soc/CasesPage";
+import { IncidentsPage } from "./features/soc/IncidentsPage";
+import { InvestigationsPage } from "./features/soc/InvestigationsPage";
+import { NotificationsPage } from "./features/soc/NotificationsPage";
+import { SlaMonitoringPage } from "./features/soc/SlaMonitoringPage";
+import { SocOperationsPage } from "./features/soc/SocOperationsPage";
 import { SocLayout } from "./layouts/SocLayout";
 
 export const App: React.FC = () => {
@@ -28,6 +34,66 @@ export const App: React.FC = () => {
           <ProtectedRoute requiredPermission="risk:read">
             <SocLayout>
               <MonitoringDashboardPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soc/operations"
+        element={
+          <ProtectedRoute requiredPermission="incidents:read">
+            <SocLayout>
+              <SocOperationsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soc/incidents"
+        element={
+          <ProtectedRoute requiredPermission="incidents:read">
+            <SocLayout>
+              <IncidentsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soc/investigations"
+        element={
+          <ProtectedRoute requiredPermission="investigations:read">
+            <SocLayout>
+              <InvestigationsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soc/cases"
+        element={
+          <ProtectedRoute requiredPermission="cases:read">
+            <SocLayout>
+              <CasesPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soc/sla"
+        element={
+          <ProtectedRoute requiredPermission="sla:read">
+            <SocLayout>
+              <SlaMonitoringPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute requiredPermission="notifications:read">
+            <SocLayout>
+              <NotificationsPage />
             </SocLayout>
           </ProtectedRoute>
         }

@@ -7,6 +7,11 @@ import {
   ShieldAlert,
   Radar,
   Gauge,
+  Flame,
+  Microscope,
+  Briefcase,
+  Bell,
+  Clock,
   Database,
   Upload,
   Layers,
@@ -35,91 +40,79 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
             <p className="text-xs text-slate-400">Defensive SOC Console</p>
           </div>
         </div>
-        <nav className="mt-6 space-y-1 flex-1" aria-label="Main Navigation">
-          <Link
-            to="/"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+        <nav className="mt-4 space-y-1 flex-1 overflow-y-auto" aria-label="Main Navigation">
+          <Link to="/" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Activity className="w-4 h-4 text-soc-accent" />
             <span>SOC Monitoring</span>
           </Link>
-          <Link
-            to="/alerts"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/soc/operations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Flame className="w-4 h-4 text-soc-accent" />
+            <span>SOC Operations</span>
+          </Link>
+          <Link to="/soc/incidents" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <ShieldAlert className="w-4 h-4 text-soc-accent" />
+            <span>Incidents</span>
+          </Link>
+          <Link to="/soc/investigations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Microscope className="w-4 h-4 text-soc-accent" />
+            <span>Investigations</span>
+          </Link>
+          <Link to="/soc/cases" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Briefcase className="w-4 h-4 text-soc-accent" />
+            <span>Cases</span>
+          </Link>
+          <Link to="/soc/sla" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Clock className="w-4 h-4 text-soc-accent" />
+            <span>SLA Monitoring</span>
+          </Link>
+          <Link to="/notifications" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Bell className="w-4 h-4 text-soc-accent" />
+            <span>Notifications</span>
+          </Link>
+          <Link to="/alerts" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <AlertTriangle className="w-4 h-4 text-soc-accent" />
             <span>Security Alerts</span>
           </Link>
-          <Link
-            to="/rules"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
-            <ShieldAlert className="w-4 h-4 text-soc-accent" />
+          <Link to="/rules" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Radar className="w-4 h-4 text-soc-accent" />
             <span>Detection Rules</span>
           </Link>
-          <Link
-            to="/detections"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
-            <Radar className="w-4 h-4 text-soc-accent" />
+          <Link to="/detections" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <FileSearch className="w-4 h-4 text-soc-accent" />
             <span>Detection Results</span>
           </Link>
-          <Link
-            to="/risk"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/risk" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Gauge className="w-4 h-4 text-soc-accent" />
             <span>Risk Overview</span>
           </Link>
-          <Link
-            to="/sources"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/sources" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Database className="w-4 h-4 text-soc-accent" />
             <span>Log Sources</span>
           </Link>
           {hasPermission("logs:ingest") && (
-            <Link
-              to="/logs/upload"
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-            >
+            <Link to="/logs/upload" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
               <Upload className="w-4 h-4 text-soc-accent" />
               <span>Upload Logs</span>
             </Link>
           )}
-          <Link
-            to="/logs/batches"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/logs/batches" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Layers className="w-4 h-4 text-soc-accent" />
             <span>Ingestion Batches</span>
           </Link>
-          <Link
-            to="/logs/explorer"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/logs/explorer" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <FileSearch className="w-4 h-4 text-soc-accent" />
             <span>Log Explorer</span>
           </Link>
-          <Link
-            to="/logs/stats"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/logs/stats" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <BarChart3 className="w-4 h-4 text-soc-accent" />
             <span>Ingestion Stats</span>
           </Link>
-          <Link
-            to="/profile"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-          >
+          <Link to="/profile" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <UserCheck className="w-4 h-4 text-soc-accent" />
             <span>Profile & MFA</span>
           </Link>
           {hasPermission("users:read") && (
-            <Link
-              to="/admin"
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
-            >
+            <Link to="/admin" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
               <Users className="w-4 h-4 text-soc-accent" />
               <span>Users & Audit</span>
             </Link>
