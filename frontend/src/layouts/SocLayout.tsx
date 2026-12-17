@@ -3,6 +3,10 @@ import { Link } from "react-router-dom";
 import {
   Shield,
   Activity,
+  AlertTriangle,
+  ShieldAlert,
+  Radar,
+  Gauge,
   Database,
   Upload,
   Layers,
@@ -37,7 +41,35 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
             className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
           >
             <Activity className="w-4 h-4 text-soc-accent" />
-            <span>SOC Overview</span>
+            <span>SOC Monitoring</span>
+          </Link>
+          <Link
+            to="/alerts"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <AlertTriangle className="w-4 h-4 text-soc-accent" />
+            <span>Security Alerts</span>
+          </Link>
+          <Link
+            to="/rules"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <ShieldAlert className="w-4 h-4 text-soc-accent" />
+            <span>Detection Rules</span>
+          </Link>
+          <Link
+            to="/detections"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <Radar className="w-4 h-4 text-soc-accent" />
+            <span>Detection Results</span>
+          </Link>
+          <Link
+            to="/risk"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <Gauge className="w-4 h-4 text-soc-accent" />
+            <span>Risk Overview</span>
           </Link>
           <Link
             to="/sources"

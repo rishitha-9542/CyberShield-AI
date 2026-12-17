@@ -2,40 +2,20 @@ import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminUsersPage } from "./features/admin/AdminUsersPage";
+import { AlertsPage } from "./features/alerts/AlertsPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProfileMfaPage } from "./features/auth/ProfileMfaPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
+import { DetectionResultsPage } from "./features/detection/DetectionResultsPage";
+import { DetectionRulesPage } from "./features/detection/DetectionRulesPage";
 import { BatchesPage } from "./features/logs/BatchesPage";
 import { IngestionStatsPage } from "./features/logs/IngestionStatsPage";
 import { LogExplorerPage } from "./features/logs/LogExplorerPage";
 import { LogSourcesPage } from "./features/logs/LogSourcesPage";
 import { LogUploadPage } from "./features/logs/LogUploadPage";
+import { MonitoringDashboardPage } from "./features/monitoring/MonitoringDashboardPage";
+import { RiskOverviewPage } from "./features/monitoring/RiskOverviewPage";
 import { SocLayout } from "./layouts/SocLayout";
-
-const SocDashboard: React.FC = () => (
-  <>
-    <header className="mb-6">
-      <h2 className="text-2xl font-semibold text-white">Security Operations Center</h2>
-      <p className="text-sm text-slate-400">
-        Real-time defensive telemetry, ML anomaly detection, and incident response.
-      </p>
-    </header>
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
-        <p className="text-xs uppercase tracking-wider text-slate-400">Platform Status</p>
-        <p className="mt-2 text-xl font-semibold text-soc-low">Operational</p>
-      </div>
-      <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
-        <p className="text-xs uppercase tracking-wider text-slate-400">Detection Engine</p>
-        <p className="mt-2 text-xl font-semibold text-soc-accent">Rules + Scikit-learn</p>
-      </div>
-      <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
-        <p className="text-xs uppercase tracking-wider text-slate-400">Security Posture</p>
-        <p className="mt-2 text-xl font-semibold text-white">Defensive Only</p>
-      </div>
-    </section>
-  </>
-);
 
 export const App: React.FC = () => {
   return (
@@ -45,9 +25,49 @@ export const App: React.FC = () => {
       <Route
         path="/"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredPermission="risk:read">
             <SocLayout>
-              <SocDashboard />
+              <MonitoringDashboardPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/alerts"
+        element={
+          <ProtectedRoute requiredPermission="alerts:read">
+            <SocLayout>
+              <AlertsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/rules"
+        element={
+          <ProtectedRoute requiredPermission="rules:read">
+            <SocLayout>
+              <DetectionRulesPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/detections"
+        element={
+          <ProtectedRoute requiredPermission="rules:read">
+            <SocLayout>
+              <DetectionResultsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/risk"
+        element={
+          <ProtectedRoute requiredPermission="risk:read">
+            <SocLayout>
+              <RiskOverviewPage />
             </SocLayout>
           </ProtectedRoute>
         }
