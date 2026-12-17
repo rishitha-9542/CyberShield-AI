@@ -37,7 +37,7 @@ def create_app(config_name: str | None = None) -> Flask:
 
 
 def _init_celery(app: Flask) -> None:
-    """Bind Celery configuration and Flask app context."""
+    """Bind Celery configuration, Beat schedule, reliability options, and Flask context."""
     celery_app.conf.update(
         broker_url=app.config["CELERY_BROKER_URL"],
         result_backend=app.config["CELERY_RESULT_BACKEND"],
@@ -46,6 +46,26 @@ def _init_celery(app: Flask) -> None:
         accept_content=["json"],
         timezone="UTC",
         enable_utc=True,
+        task_always_eager=app.config.get("CELERY_TASK_ALWAYS_EAGER", False),
+        task_acks_late=True,
+        task_reject_on_worker_lost=True,
+        task_soft_time_limit=240,
+        task_time_limit=300,
+        broker_transport_options={"visibility_timeout": 3600},
+        beat_schedule={
+            "threat-intel-periodic-sync": {
+                "task": "tasks.threat_intel_periodic_sync",
+                "schedule": 3600.0,
+            },
+            "scheduled-reports-dispatch": {
+                "task": "tasks.dispatch_due_reports",
+                "schedule": 1800.0,
+            },
+            "integrations-periodic-sync": {
+                "task": "tasks.integrations_periodic_sync",
+                "schedule": 900.0,
+            },
+        },
     )
 
     class FlaskTask(celery_app.Task):
