@@ -34,6 +34,7 @@ from app.models.remediation import (
     RemediationTask,
     RiskAcceptance,
 )
+from app.models.reporting import EnterpriseReport, ReportExecution, ReportSchedule
 from app.models.soc import (
     CaseActivity,
     CaseAssignmentHistory,
@@ -90,6 +91,7 @@ __all__ = [
     "CorrelationRule",
     "DetectionResult",
     "DetectionRule",
+    "EnterpriseReport",
     "EventProcessingStatus",
     "IncidentActivity",
     "IncidentAlert",
@@ -107,6 +109,8 @@ __all__ = [
     "RefreshToken",
     "RemediationHistory",
     "RemediationTask",
+    "ReportExecution",
+    "ReportSchedule",
     "RevokedAccessToken",
     "RiskAcceptance",
     "RiskAssessment",
