@@ -21,6 +21,12 @@ from app.models.logs import (
 from app.models.ml import AnomalyDetectionResult, MLModel, MLModelVersion, ModelTrainingRun
 from app.models.threat_intel import ThreatIndicator, ThreatIndicatorMatch, ThreatIntelFeed
 from app.models.rbac import Permission, Role, role_permissions, user_roles
+from app.models.remediation import (
+    AssetRiskProfile,
+    RemediationHistory,
+    RemediationTask,
+    RiskAcceptance,
+)
 from app.models.soc import (
     CaseActivity,
     CaseAssignmentHistory,
@@ -58,6 +64,7 @@ __all__ = [
     "AlertHistory",
     "AlertNote",
     "AnomalyDetectionResult",
+    "AssetRiskProfile",
     "AuditLog",
     "MLModel",
     "MLModelVersion",
@@ -86,7 +93,10 @@ __all__ = [
     "ParsingError",
     "Permission",
     "RefreshToken",
+    "RemediationHistory",
+    "RemediationTask",
     "RevokedAccessToken",
+    "RiskAcceptance",
     "RiskAssessment",
     "Role",
     "SecurityCase",
