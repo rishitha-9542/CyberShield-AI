@@ -5,6 +5,11 @@ import { AdminUsersPage } from "./features/admin/AdminUsersPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProfileMfaPage } from "./features/auth/ProfileMfaPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
+import { BatchesPage } from "./features/logs/BatchesPage";
+import { IngestionStatsPage } from "./features/logs/IngestionStatsPage";
+import { LogExplorerPage } from "./features/logs/LogExplorerPage";
+import { LogSourcesPage } from "./features/logs/LogSourcesPage";
+import { LogUploadPage } from "./features/logs/LogUploadPage";
 import { SocLayout } from "./layouts/SocLayout";
 
 const SocDashboard: React.FC = () => (
@@ -43,6 +48,56 @@ export const App: React.FC = () => {
           <ProtectedRoute>
             <SocLayout>
               <SocDashboard />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/sources"
+        element={
+          <ProtectedRoute requiredPermission="sources:read">
+            <SocLayout>
+              <LogSourcesPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/logs/upload"
+        element={
+          <ProtectedRoute requiredPermission="logs:ingest">
+            <SocLayout>
+              <LogUploadPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/logs/batches"
+        element={
+          <ProtectedRoute requiredPermission="logs:read">
+            <SocLayout>
+              <BatchesPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/logs/explorer"
+        element={
+          <ProtectedRoute requiredPermission="logs:read">
+            <SocLayout>
+              <LogExplorerPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/logs/stats"
+        element={
+          <ProtectedRoute requiredPermission="logs:read">
+            <SocLayout>
+              <IngestionStatsPage />
             </SocLayout>
           </ProtectedRoute>
         }

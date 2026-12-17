@@ -1,6 +1,17 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Shield, Activity, UserCheck, Users, LogOut } from "lucide-react";
+import {
+  Shield,
+  Activity,
+  Database,
+  Upload,
+  Layers,
+  FileSearch,
+  BarChart3,
+  UserCheck,
+  Users,
+  LogOut,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 interface SocLayoutProps {
@@ -27,6 +38,43 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
           >
             <Activity className="w-4 h-4 text-soc-accent" />
             <span>SOC Overview</span>
+          </Link>
+          <Link
+            to="/sources"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <Database className="w-4 h-4 text-soc-accent" />
+            <span>Log Sources</span>
+          </Link>
+          {hasPermission("logs:ingest") && (
+            <Link
+              to="/logs/upload"
+              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+            >
+              <Upload className="w-4 h-4 text-soc-accent" />
+              <span>Upload Logs</span>
+            </Link>
+          )}
+          <Link
+            to="/logs/batches"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <Layers className="w-4 h-4 text-soc-accent" />
+            <span>Ingestion Batches</span>
+          </Link>
+          <Link
+            to="/logs/explorer"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <FileSearch className="w-4 h-4 text-soc-accent" />
+            <span>Log Explorer</span>
+          </Link>
+          <Link
+            to="/logs/stats"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition"
+          >
+            <BarChart3 className="w-4 h-4 text-soc-accent" />
+            <span>Ingestion Stats</span>
           </Link>
           <Link
             to="/profile"
