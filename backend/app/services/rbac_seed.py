@@ -17,8 +17,10 @@ DEFAULT_PERMISSIONS = {
     "logs:ingest": "Submit log batches and upload log files",
     "logs:read": "View normalized security logs",
     "alerts:read": "View security alerts",
-    "alerts:triage": "Acknowledge and triage security alerts",
-    "rules:write": "Create and update detection rules",
+    "alerts:triage": "Acknowledge, assign, and triage security alerts",
+    "rules:read": "View detection rules and results",
+    "rules:write": "Create, update, and delete detection rules",
+    "risk:read": "View risk assessments and monitoring dashboards",
 }
 
 ROLE_PERMISSION_MATRIX = {
@@ -33,7 +35,9 @@ ROLE_PERMISSION_MATRIX = {
         "logs:read",
         "alerts:read",
         "alerts:triage",
+        "rules:read",
         "rules:write",
+        "risk:read",
         "roles:read",
     ],
     "security_analyst": [
@@ -45,6 +49,8 @@ ROLE_PERMISSION_MATRIX = {
         "logs:read",
         "alerts:read",
         "alerts:triage",
+        "rules:read",
+        "risk:read",
     ],
     "viewer": [
         "profile:read",
@@ -53,6 +59,8 @@ ROLE_PERMISSION_MATRIX = {
         "sources:read",
         "logs:read",
         "alerts:read",
+        "rules:read",
+        "risk:read",
     ],
 }
 
