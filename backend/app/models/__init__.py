@@ -17,6 +17,7 @@ from app.models.logs import (
     SecurityEvent,
 )
 from app.models.ml import AnomalyDetectionResult, MLModel, MLModelVersion, ModelTrainingRun
+from app.models.threat_intel import ThreatIndicator, ThreatIndicatorMatch, ThreatIntelFeed
 from app.models.rbac import Permission, Role, role_permissions, user_roles
 from app.models.soc import (
     CaseActivity,
@@ -78,6 +79,9 @@ __all__ = [
     "SecurityIncident",
     "SlaPolicy",
     "SlaTracking",
+    "ThreatIndicator",
+    "ThreatIndicatorMatch",
+    "ThreatIntelFeed",
     "User",
     "role_permissions",
     "user_roles",

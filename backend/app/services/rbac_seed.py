@@ -35,6 +35,8 @@ DEFAULT_PERMISSIONS = {
     "notifications:write": "Manage own notification read state and preferences",
     "ml:read": "View ML models, evaluations, and anomaly results",
     "ml:write": "Train, configure, and run ML anomaly models",
+    "ti:read": "View threat intelligence feeds, IOCs, and matches",
+    "ti:write": "Manage threat intelligence feeds, IOCs, and sync jobs",
 }
 
 ROLE_PERMISSION_MATRIX = {
@@ -66,6 +68,8 @@ ROLE_PERMISSION_MATRIX = {
         "notifications:write",
         "ml:read",
         "ml:write",
+        "ti:read",
+        "ti:write",
         "roles:read",
     ],
     "security_analyst": [
@@ -91,6 +95,7 @@ ROLE_PERMISSION_MATRIX = {
         "notifications:read",
         "notifications:write",
         "ml:read",
+        "ti:read",
     ],
     "viewer": [
         "profile:read",
@@ -108,6 +113,7 @@ ROLE_PERMISSION_MATRIX = {
         "notifications:read",
         "notifications:write",
         "ml:read",
+        "ti:read",
     ],
 }
 
