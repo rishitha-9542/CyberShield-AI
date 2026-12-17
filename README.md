@@ -34,3 +34,10 @@ All capabilities in CyberShield AI are strictly defensive and authorized for Sec
 - **Compliance Management** (`/api/v1/compliance`): Seeded ISO/IEC 27001, NIST CSF, and CIS Controls structures, assessment workflows, evidence provenance, gap mapping, and documented readiness score methodology (explicitly distinguishing internal assessments from formal certification).
 - **Enterprise Reporting** (`/api/v1/reports`): Live-DB reports across 8 domains with date/asset filters, CSV formula neutralization, PDF-1.4 export, and Celery scheduled generation.
 - **Enterprise Integrations & Frontend** (`/api/v1/integrations`, `/enterprise/*`, `/vulnerabilities`, `/remediation`, `/compliance/*`): Fernet-encrypted credentials, SSRF URL validation, HMAC-SHA256 webhook verification with replay protection, and 8 responsive React pages.
+
+## Phase 8: Production Readiness, Deployment & Release (`v1.0.0`)
+- **Production Deployment**: Non-root Dockerfiles, `docker-compose.prod.yml` (internal MySQL/Redis networks, Celery worker & Beat, Nginx security headers), `.env.prod.example`, and fail-fast `ProductionConfig.validate`.
+- **Background Reliability**: Celery Beat schedules, `BackgroundTaskRun` idempotency and dead-letter tracking, bounded exponential backoff, failure notifications, and `/api/v1/integrations/workers/health`.
+- **Observability & Performance**: Structured JSON logging, `X-Request-ID`/`X-Correlation-ID` propagation, `/api/v1/observability/ready` & `/metrics`, and composite indexes (`ix_security_events_source_ts`, `ix_alerts_source_status`).
+- **Backup & Recovery**: `backup_service.py`, `infra/scripts/backup_mysql.sh` & `restore_mysql.sh` with SHA-256 verification, and [RECOVERY_RUNBOOK.md](docs/RECOVERY_RUNBOOK.md).
+- **Guides**: [DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) and [RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
