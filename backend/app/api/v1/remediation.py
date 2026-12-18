@@ -1,6 +1,12 @@
 """REST API endpoints for remediation tasks, risk acceptances, and asset risk profiles."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
+
+from app.services.audit_service import record_audit_event
 
 from app.services.remediation_service import (
     calculate_asset_risk_profile,
@@ -37,6 +43,75 @@ def list_tasks_endpoint():
         return success_response(list_remediation_tasks(g.current_user, filters))
     except ValueError as exc:
         return error_response(str(exc), "VALIDATION_ERROR", 400)
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@remediation_bp.route("/remediation/tasks/export", methods=["GET"])
+@require_permissions("remediation:read")
+def export_tasks_endpoint():
+    """Export authorized remediation tasks as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    filters = {
+        "status": request.args.get("status"),
+        "priority": request.args.get("priority"),
+        "overdue": request.args.get("overdue"),
+        "page": 1,
+        "per_page": min(1000, max(1, request.args.get("limit", 500, type=int))),
+    }
+    try:
+        result = list_remediation_tasks(g.current_user, filters)
+    except ValueError as exc:
+        return error_response(str(exc), "VALIDATION_ERROR", 400)
+
+    items = result.get("items", [])
+    record_audit_event(
+        event_type="remediation.tasks.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="remediation_task",
+        details={"format": export_format, "count": len(items)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"tasks": items, "count": len(items)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=remediation-tasks.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "title", "asset_identifier", "priority", "status", "due_date", "is_overdue"]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("asset_identifier")),
+                _safe_csv_cell(item.get("priority")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("due_date")),
+                _safe_csv_cell(item.get("is_overdue")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=remediation-tasks.csv"},
+    )
 
 
 @remediation_bp.route("/remediation/tasks", methods=["POST"])
