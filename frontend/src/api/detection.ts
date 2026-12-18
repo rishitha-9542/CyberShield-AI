@@ -162,6 +162,17 @@ export async function exportRulesApi(params: {
   return res.data as Blob;
 }
 
+export async function exportDetectionResultsApi(params: {
+  format: "csv" | "json";
+  rule_id?: number;
+}): Promise<Blob> {
+  const res = await apiClient.get("/rules/results/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function updateAlertStatusApi(
   alertId: number,
   status: AlertStatus,
