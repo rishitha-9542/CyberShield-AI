@@ -138,6 +138,18 @@ export async function bulkUpdateAlertStatusApi(
   return res.data;
 }
 
+export async function exportAlertsApi(params: {
+  format: "csv" | "json";
+  severity?: string;
+  status?: string;
+}): Promise<Blob> {
+  const res = await apiClient.get("/alerts/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function updateAlertStatusApi(
   alertId: number,
   status: AlertStatus,
