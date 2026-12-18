@@ -100,3 +100,15 @@ export async function fetchSecurityEventDetail(
   const res = await apiClient.get<ApiResponse<{ event: SecurityEventItem }>>(`/logs/${eventId}`);
   return res.data;
 }
+
+export async function exportSecurityEventsApi(params: {
+  format: "csv" | "json";
+  severity?: string;
+  q?: string;
+}): Promise<Blob> {
+  const res = await apiClient.get("/logs/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}

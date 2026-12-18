@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { fetchSecurityEventDetail, fetchSecurityEvents } from "../../api/logs";
+import {
+  exportSecurityEventsApi,
+  fetchSecurityEventDetail,
+  fetchSecurityEvents,
+} from "../../api/logs";
 import type { SecurityEventItem } from "../../types/logs";
 
 export const LogExplorerPage: React.FC = () => {
@@ -33,6 +37,25 @@ export const LogExplorerPage: React.FC = () => {
   const handleSelect = async (id: number) => {
     const res = await fetchSecurityEventDetail(id);
     if (res.success && res.data) setSelected(res.data.event);
+  };
+
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportSecurityEventsApi({
+        format,
+        severity: severity || undefined,
+        q: query || undefined,
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `security-events.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export security events as ${format.toUpperCase()}.`);
+    }
   };
 
   return (
@@ -76,6 +99,20 @@ export const LogExplorerPage: React.FC = () => {
           className="rounded-lg bg-soc-accent px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-300"
         >
           Filter
+        </button>
+        <button
+          type="button"
+          onClick={() => handleExport("csv")}
+          className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-sm text-slate-200 hover:text-white"
+        >
+          Export CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => handleExport("json")}
+          className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-sm text-slate-200 hover:text-white"
+        >
+          Export JSON
         </button>
       </form>
 
