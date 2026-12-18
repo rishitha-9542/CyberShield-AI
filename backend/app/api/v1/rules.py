@@ -77,6 +77,50 @@ def list_rules():
     )
 
 
+@rules_bp.get("/summary")
+@require_permissions("rules:read")
+def rules_summary():
+    """Return detection rule inventory, coverage breakdowns, and RBAC-scoped result counts."""
+    rules = _build_filtered_rules_query().all()
+    enabled_rules = 0
+    system_rules = 0
+    by_severity: dict[str, int] = {}
+    by_category: dict[str, int] = {}
+    by_rule_type: dict[str, int] = {}
+
+    for rule in rules:
+        if rule.is_enabled:
+            enabled_rules += 1
+        if rule.is_system:
+            system_rules += 1
+        sev = (rule.severity or "unknown").lower()
+        cat = (rule.category or "unknown").lower()
+        rtype = (rule.rule_type or "unknown").lower()
+        by_severity[sev] = by_severity.get(sev, 0) + 1
+        by_category[cat] = by_category.get(cat, 0) + 1
+        by_rule_type[rtype] = by_rule_type.get(rtype, 0) + 1
+
+    result_query = DetectionResult.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        result_query = result_query.filter(DetectionResult.source_id.in_(accessible_ids))
+
+    return success_response(
+        data={
+            "total_rules": len(rules),
+            "enabled_rules": enabled_rules,
+            "disabled_rules": len(rules) - enabled_rules,
+            "system_rules": system_rules,
+            "custom_rules": len(rules) - system_rules,
+            "by_severity": by_severity,
+            "by_category": by_category,
+            "by_rule_type": by_rule_type,
+            "total_detection_results": result_query.count(),
+        },
+        status_code=200,
+    )
+
+
 @rules_bp.get("/export")
 @require_permissions("rules:read")
 def export_rules():
