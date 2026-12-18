@@ -1,6 +1,10 @@
 """Detection Rule CRUD and Detection Results API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -36,14 +40,16 @@ def _serialize_rule(rule: DetectionRule) -> dict:
     }
 
 
-@rules_bp.get("")
-@require_permissions("rules:read")
-def list_rules():
-    """List detection rules with optional category, severity, or enabled filter."""
-    seed_default_detection_rules()
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
+
+def _build_filtered_rules_query():
+    """Build filter-applied DetectionRule query."""
     query = DetectionRule.query
     if category := request.args.get("category", type=str):
         query = query.filter(DetectionRule.category == category)
@@ -51,14 +57,88 @@ def list_rules():
         query = query.filter(DetectionRule.severity == severity.lower())
     if (enabled_raw := request.args.get("is_enabled", type=str)) is not None:
         query = query.filter(DetectionRule.is_enabled.is_(enabled_raw.lower() == "true"))
+    return query.order_by(DetectionRule.id.desc())
 
-    pagination = query.order_by(DetectionRule.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
+
+@rules_bp.get("")
+@require_permissions("rules:read")
+def list_rules():
+    """List detection rules with optional category, severity, or enabled filter."""
+    seed_default_detection_rules()
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    query = _build_filtered_rules_query()
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
         data={"rules": [_serialize_rule(r) for r in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@rules_bp.get("/export")
+@require_permissions("rules:read")
+def export_rules():
+    """Export detection rules as CSV or JSON."""
+    seed_default_detection_rules()
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    rules = _build_filtered_rules_query().limit(limit).all()
+    serialized = [_serialize_rule(r) for r in rules]
+
+    record_audit_event(
+        event_type="rules.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="detection_rule",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"rules": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=detection-rules.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "name",
+            "category",
+            "severity",
+            "rule_type",
+            "is_enabled",
+            "mitre_tactic",
+            "mitre_technique",
+            "confidence",
+        ]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("name")),
+                _safe_csv_cell(item.get("category")),
+                _safe_csv_cell(item.get("severity")),
+                _safe_csv_cell(item.get("rule_type")),
+                _safe_csv_cell(item.get("is_enabled")),
+                _safe_csv_cell(item.get("mitre_tactic")),
+                _safe_csv_cell(item.get("mitre_technique")),
+                _safe_csv_cell(item.get("confidence")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=detection-rules.csv"},
     )
 
 
