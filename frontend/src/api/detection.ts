@@ -30,6 +30,37 @@ export async function fetchRules(page = 1): Promise<ApiResponse<{ rules: Detecti
   return res.data;
 }
 
+export async function simulateRuleApi(
+  condition_json: Record<string, unknown>,
+  limit = 100
+): Promise<
+  ApiResponse<{
+    dry_run: boolean;
+    evaluated_count: number;
+    matched_count: number;
+    matched_events: Array<Record<string, unknown>>;
+  }>
+> {
+  const res = await apiClient.post("/rules/simulate", { condition_json, limit });
+  return res.data;
+}
+
+export async function fetchMitreCoverageApi(): Promise<
+  ApiResponse<{
+    total_rules: number;
+    enabled_rules: number;
+    tactics: Array<{
+      tactic: string;
+      total_rules: number;
+      enabled_rules: number;
+      techniques: string[];
+    }>;
+  }>
+> {
+  const res = await apiClient.get("/rules/mitre-coverage");
+  return res.data;
+}
+
 export async function createRuleApi(
   payload: Record<string, unknown>
 ): Promise<ApiResponse<{ rule: DetectionRule }>> {

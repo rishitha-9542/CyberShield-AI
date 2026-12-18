@@ -5,8 +5,9 @@ from marshmallow import ValidationError
 
 from app.extensions import db
 from app.models.detection import DetectionResult, DetectionRule
-from app.schemas.detection import CreateRuleSchema, UpdateRuleSchema
+from app.schemas.detection import CreateRuleSchema, RuleDefinitionSchema, UpdateRuleSchema
 from app.services.audit_service import record_audit_event
+from app.services.detection_engine import get_mitre_attack_coverage, simulate_rule_conditions
 from app.services.ingestion_service import get_accessible_source_ids
 from app.services.rule_seed import seed_default_detection_rules
 from app.utils.auth_decorators import require_permissions
@@ -224,3 +225,40 @@ def list_detection_results():
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
     )
+
+
+@rules_bp.post("/simulate")
+@require_permissions("rules:write")
+def simulate_rule_endpoint():
+    """Dry-run a rule condition against recent authorized events without creating alerts."""
+    payload = request.get_json(silent=True) or {}
+    raw_cond = payload.get("condition_json")
+    if not isinstance(raw_cond, dict):
+        return error_response("condition_json object is required", "VALIDATION_ERROR", 400)
+    try:
+        validated = RuleDefinitionSchema().load(raw_cond)
+    except ValidationError as exc:
+        return error_response("Invalid rule condition", "VALIDATION_ERROR", 400, exc.messages)
+
+    source_id = payload.get("source_id")
+    limit = payload.get("limit", 100)
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    try:
+        result = simulate_rule_conditions(
+            validated,
+            accessible_source_ids=accessible_ids,
+            source_id=int(source_id) if source_id is not None else None,
+            limit=int(limit),
+        )
+        return success_response(data=result, status_code=200)
+    except PermissionError as exc:
+        return error_response(str(exc), "FORBIDDEN", 403)
+    except (TypeError, ValueError) as exc:
+        return error_response(str(exc), "VALIDATION_ERROR", 400)
+
+
+@rules_bp.get("/mitre-coverage")
+@require_permissions("rules:read")
+def mitre_coverage_endpoint():
+    """Return detection rule coverage grouped by MITRE ATT&CK tactic and technique."""
+    return success_response(data=get_mitre_attack_coverage(), status_code=200)
