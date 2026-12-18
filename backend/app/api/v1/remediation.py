@@ -181,6 +181,54 @@ def list_risk_acceptances_endpoint():
     return success_response({"items": list_risk_acceptances(g.current_user)})
 
 
+@remediation_bp.route("/remediation/risk-acceptances/export", methods=["GET"])
+@require_permissions("remediation:read")
+def export_risk_acceptances_endpoint():
+    """Export authorized risk acceptances as formula-safe CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    items = list_risk_acceptances(g.current_user)
+    record_audit_event(
+        event_type="remediation.risk_acceptances.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="risk_acceptance",
+        details={"format": export_format, "count": len(items)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"items": items, "count": len(items)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=risk-acceptances.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "title", "asset_identifier", "status", "justification", "expires_at"]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("asset_identifier")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("justification")),
+                _safe_csv_cell(item.get("expires_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=risk-acceptances.csv"},
+    )
+
+
 @remediation_bp.route("/remediation/risk-acceptances", methods=["POST"])
 @require_permissions("remediation:write")
 def create_risk_acceptance_endpoint():
