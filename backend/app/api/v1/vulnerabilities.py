@@ -1,6 +1,12 @@
 """REST API endpoints for vulnerability inventory, prioritization, imports, and exceptions."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
+
+from app.services.audit_service import record_audit_event
 
 from app.services.vulnerability_service import (
     add_vulnerability_asset,
@@ -36,6 +42,75 @@ def list_vulns_endpoint():
         return success_response(result)
     except ValueError as exc:
         return error_response(str(exc), "VALIDATION_ERROR", 400)
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@vulnerabilities_bp.route("/export", methods=["GET"])
+@require_permissions("vuln:read")
+def export_vulns_endpoint():
+    """Export authorized vulnerabilities as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    filters = {
+        "severity": request.args.get("severity"),
+        "status": request.args.get("status"),
+        "search": request.args.get("search"),
+        "page": 1,
+        "per_page": min(1000, max(1, request.args.get("limit", 500, type=int))),
+    }
+    try:
+        result = list_vulnerabilities(g.current_user, filters)
+    except ValueError as exc:
+        return error_response(str(exc), "VALIDATION_ERROR", 400)
+
+    items = result.get("items", [])
+    record_audit_event(
+        event_type="vulnerabilities.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="vulnerability",
+        details={"format": export_format, "count": len(items)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"vulnerabilities": items, "count": len(items)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=vulnerabilities.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "cve_id", "title", "severity", "cvss_score", "priority_score", "status"]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("cve_id")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("severity")),
+                _safe_csv_cell(item.get("cvss_score")),
+                _safe_csv_cell(item.get("priority_score")),
+                _safe_csv_cell(item.get("status")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=vulnerabilities.csv"},
+    )
 
 
 @vulnerabilities_bp.route("", methods=["POST"])
