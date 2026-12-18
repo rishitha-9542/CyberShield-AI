@@ -127,3 +127,14 @@ export async function expireStaleIocsApi(): Promise<ApiResponse<{ expired_count:
   const res = await apiClient.post("/threat-intel/iocs/expire");
   return res.data;
 }
+
+export async function exportThreatIocsApi(params: {
+  format: "csv" | "json";
+  ioc_type?: string;
+}): Promise<Blob> {
+  const res = await apiClient.get("/threat-intel/iocs/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
