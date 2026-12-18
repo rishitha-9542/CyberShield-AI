@@ -226,3 +226,45 @@ def sla_overview():
         },
         status_code=200,
     )
+
+
+@sla_bp.get("/breaches/breakdown")
+@require_permissions("sla:read")
+def sla_breaches_breakdown():
+    """Return SLA response/resolution breach breakdowns by priority and resource type."""
+    rows = SlaTracking.query.all()
+    evaluated = [evaluate_sla_breach(r) for r in rows]
+
+    response_breaches = 0
+    resolution_breaches = 0
+    by_priority: dict[str, dict[str, int]] = {}
+    by_resource_type: dict[str, dict[str, int]] = {}
+
+    for row in evaluated:
+        pri = (row.priority or "unknown").lower()
+        rtype = (row.resource_type or "unknown").lower()
+        pri_bucket = by_priority.setdefault(pri, {"total": 0, "breached": 0})
+        res_bucket = by_resource_type.setdefault(rtype, {"total": 0, "breached": 0})
+        pri_bucket["total"] += 1
+        res_bucket["total"] += 1
+
+        if row.is_response_breached:
+            response_breaches += 1
+        if row.is_resolution_breached:
+            resolution_breaches += 1
+        if row.is_response_breached or row.is_resolution_breached:
+            pri_bucket["breached"] += 1
+            res_bucket["breached"] += 1
+
+    active_policies = SlaPolicy.query.filter(SlaPolicy.is_active.is_(True)).count()
+    return success_response(
+        data={
+            "active_policies": active_policies,
+            "total_tracked": len(evaluated),
+            "response_breaches": response_breaches,
+            "resolution_breaches": resolution_breaches,
+            "by_priority": by_priority,
+            "by_resource_type": by_resource_type,
+        },
+        status_code=200,
+    )
