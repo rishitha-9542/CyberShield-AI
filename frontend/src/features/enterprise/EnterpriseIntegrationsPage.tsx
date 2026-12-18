@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   createIntegration,
+  exportIntegrationsApi,
   fetchIntegrations,
   fetchWebhooks,
   IntegrationItem,
@@ -13,6 +14,8 @@ export const EnterpriseIntegrationsPage: React.FC = () => {
   const [integrations, setIntegrations] = useState<IntegrationItem[]>([]);
   const [webhooks, setWebhooks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [endpointUrl, setEndpointUrl] = useState("");
@@ -60,15 +63,60 @@ export const EnterpriseIntegrationsPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setExporting(true);
+    setExportMessage(null);
+    setError(null);
+    try {
+      const blob = await exportIntegrationsApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `integrations.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      setExportMessage(`Exported integrations as ${format.toUpperCase()}.`);
+    } catch {
+      setError(`Failed to export integrations as ${format.toUpperCase()}.`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-white">Enterprise Integrations & Webhooks</h2>
-        <p className="text-sm text-slate-400">
-          SSRF-validated external connectors, encrypted credentials, and HMAC-signed webhooks
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-white">Enterprise Integrations & Webhooks</h2>
+          <p className="text-sm text-slate-400">
+            SSRF-validated external connectors, encrypted credentials, and HMAC-signed webhooks
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => handleExport("csv")}
+            className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-xs font-semibold hover:text-white disabled:opacity-50"
+          >
+            {exporting ? "Exporting..." : "Export CSV"}
+          </button>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => handleExport("json")}
+            className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-xs font-semibold hover:text-white disabled:opacity-50"
+          >
+            {exporting ? "Exporting..." : "Export JSON"}
+          </button>
+        </div>
       </div>
 
+      {exportMessage && (
+        <div className="p-3 rounded bg-emerald-950/60 border border-emerald-800 text-emerald-300 text-sm">
+          {exportMessage}
+        </div>
+      )}
       {error && <div className="p-3 rounded bg-red-950/60 border border-red-800 text-red-300 text-sm">{error}</div>}
 
       {hasPermission("integrations:admin") && (
