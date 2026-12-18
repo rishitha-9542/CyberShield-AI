@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  exportNotificationsApi,
   fetchNotificationPreferences,
   fetchNotifications,
   markAllNotificationsReadApi,
@@ -49,6 +50,21 @@ export const NotificationsPage: React.FC = () => {
     await load();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportNotificationsApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `notifications.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export notifications as ${format.toUpperCase()}.`);
+    }
+  };
+
   const togglePref = async (key: keyof Omit<NotificationPrefs, "user_id">) => {
     if (!prefs) return;
     const res = await updateNotificationPreferencesApi({ [key]: !prefs[key] });
@@ -66,12 +82,28 @@ export const NotificationsPage: React.FC = () => {
             In-app alerts for incident assignments, status changes, and SLA breaches.
           </p>
         </div>
-        <button
-          onClick={handleMarkAll}
-          className="rounded-lg border border-soc-border px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
-        >
-          Mark All Read
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+          <button
+            onClick={handleMarkAll}
+            className="rounded-lg border border-soc-border px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+          >
+            Mark All Read
+          </button>
+        </div>
       </header>
 
       {error && <p className="text-sm text-red-300">{error}</p>}
