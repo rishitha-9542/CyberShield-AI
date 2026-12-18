@@ -116,6 +116,17 @@ export async function createRemediationTask(payload: Record<string, any>) {
   return res.data.data;
 }
 
+export async function exportRemediationTasksApi(params: {
+  format: "csv" | "json";
+  status?: string;
+}): Promise<Blob> {
+  const res = await apiClient.get("/remediation/tasks/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function verifyRemediationTask(taskId: number, verification_evidence: string) {
   const res = await apiClient.post(`/remediation/tasks/${taskId}/verify`, {
     verification_evidence,
