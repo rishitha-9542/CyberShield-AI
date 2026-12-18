@@ -35,3 +35,6 @@ Thumbs.db
 *.log
 /logs/
 /tmp/
+
+# Production secrets
+.env.prod
