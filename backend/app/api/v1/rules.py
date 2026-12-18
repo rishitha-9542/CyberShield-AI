@@ -267,43 +267,98 @@ def delete_rule(rule_id: int):
     return success_response(data={"deleted": not rule.is_system, "id": rule_id}, status_code=200)
 
 
-@rules_bp.get("/results")
-@require_permissions("rules:read")
-def list_detection_results():
-    """List detection results scoped to user's accessible log sources."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
-    rule_id = request.args.get("rule_id", type=int)
+def _serialize_detection_result(r: DetectionResult) -> dict:
+    return {
+        "id": r.id,
+        "result_uuid": r.result_uuid,
+        "rule_id": r.rule_id,
+        "rule_name": r.rule.name if r.rule else None,
+        "event_id": r.event_id,
+        "source_id": r.source_id,
+        "batch_id": r.batch_id,
+        "status": r.status,
+        "evidence_json": r.evidence_json or {},
+        "evaluated_at": r.evaluated_at.isoformat() if r.evaluated_at else None,
+    }
 
+
+def _build_detection_results_query():
+    """Build RBAC-scoped DetectionResult query."""
+    rule_id = request.args.get("rule_id", type=int)
     query = DetectionResult.query
     accessible_ids = get_accessible_source_ids(g.current_user)
     if accessible_ids is not None:
         query = query.filter(DetectionResult.source_id.in_(accessible_ids))
     if rule_id:
         query = query.filter(DetectionResult.rule_id == rule_id)
+    return query.order_by(DetectionResult.id.desc())
 
-    pagination = query.order_by(DetectionResult.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
-    results = [
-        {
-            "id": r.id,
-            "result_uuid": r.result_uuid,
-            "rule_id": r.rule_id,
-            "rule_name": r.rule.name if r.rule else None,
-            "event_id": r.event_id,
-            "source_id": r.source_id,
-            "batch_id": r.batch_id,
-            "status": r.status,
-            "evidence_json": r.evidence_json or {},
-            "evaluated_at": r.evaluated_at.isoformat() if r.evaluated_at else None,
-        }
-        for r in pagination.items
-    ]
+
+@rules_bp.get("/results")
+@require_permissions("rules:read")
+def list_detection_results():
+    """List detection results scoped to user's accessible log sources."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    query = _build_detection_results_query()
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
-        data={"results": results},
+        data={"results": [_serialize_detection_result(r) for r in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@rules_bp.get("/results/export")
+@require_permissions("rules:read")
+def export_detection_results():
+    """Export authorized detection results as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    items = _build_detection_results_query().limit(limit).all()
+    serialized = [_serialize_detection_result(r) for r in items]
+
+    record_audit_event(
+        event_type="detections.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="detection_result",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"results": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=detection-results.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "rule_id", "rule_name", "event_id", "source_id", "status", "evaluated_at"]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("rule_id")),
+                _safe_csv_cell(item.get("rule_name")),
+                _safe_csv_cell(item.get("event_id")),
+                _safe_csv_cell(item.get("source_id")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("evaluated_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=detection-results.csv"},
     )
 
 
