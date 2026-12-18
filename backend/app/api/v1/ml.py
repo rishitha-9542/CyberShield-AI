@@ -1,7 +1,10 @@
 """ML Anomaly Detection REST API endpoints."""
 
 from collections import defaultdict
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -174,44 +177,107 @@ def infer_anomalies():
     return success_response(data=res, status_code=200)
 
 
-@ml_bp.get("/anomalies")
-@require_permissions("ml:read")
-def list_anomalies():
-    """List ML anomaly inference results scoped to user's accessible sources."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
-    only_flagged = request.args.get("only_anomalies", "false").lower() == "true"
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
+
+def _serialize_anomaly(r: AnomalyDetectionResult) -> dict:
+    return {
+        "id": r.id,
+        "result_uuid": r.result_uuid,
+        "model_id": r.model_id,
+        "model_version_id": r.model_version_id,
+        "event_id": r.event_id,
+        "source_id": r.source_id,
+        "anomaly_score": r.anomaly_score,
+        "is_anomaly": r.is_anomaly,
+        "contributing_features": r.contributing_features,
+        "explanation": r.explanation,
+        "evaluated_at": r.evaluated_at.isoformat() if r.evaluated_at else None,
+    }
+
+
+def _build_anomalies_query():
+    """Build RBAC-scoped AnomalyDetectionResult query."""
+    only_flagged = request.args.get("only_anomalies", "false").lower() == "true"
     query = AnomalyDetectionResult.query
     accessible_ids = get_accessible_source_ids(g.current_user)
     if accessible_ids is not None:
         query = query.filter(AnomalyDetectionResult.source_id.in_(accessible_ids))
     if only_flagged:
         query = query.filter(AnomalyDetectionResult.is_anomaly.is_(True))
+    return query.order_by(AnomalyDetectionResult.id.desc())
 
-    pagination = query.order_by(AnomalyDetectionResult.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
-    items = [
-        {
-            "id": r.id,
-            "result_uuid": r.result_uuid,
-            "model_id": r.model_id,
-            "model_version_id": r.model_version_id,
-            "event_id": r.event_id,
-            "source_id": r.source_id,
-            "anomaly_score": r.anomaly_score,
-            "is_anomaly": r.is_anomaly,
-            "contributing_features": r.contributing_features,
-            "explanation": r.explanation,
-            "evaluated_at": r.evaluated_at.isoformat() if r.evaluated_at else None,
-        }
-        for r in pagination.items
-    ]
+
+@ml_bp.get("/anomalies")
+@require_permissions("ml:read")
+def list_anomalies():
+    """List ML anomaly inference results scoped to user's accessible sources."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    query = _build_anomalies_query()
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
-        data={"anomalies": items},
+        data={"anomalies": [_serialize_anomaly(r) for r in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@ml_bp.get("/anomalies/export")
+@require_permissions("ml:read")
+def export_anomalies():
+    """Export authorized ML anomaly results as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    rows = _build_anomalies_query().limit(limit).all()
+    serialized = [_serialize_anomaly(r) for r in rows]
+
+    record_audit_event(
+        event_type="ml.anomalies.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="anomaly_detection_result",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"anomalies": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=ml-anomalies.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "model_id", "event_id", "source_id", "anomaly_score", "is_anomaly", "evaluated_at"]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("model_id")),
+                _safe_csv_cell(item.get("event_id")),
+                _safe_csv_cell(item.get("source_id")),
+                _safe_csv_cell(item.get("anomaly_score")),
+                _safe_csv_cell(item.get("is_anomaly")),
+                _safe_csv_cell(item.get("evaluated_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=ml-anomalies.csv"},
     )
 
 
