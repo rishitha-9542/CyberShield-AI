@@ -58,5 +58,9 @@ def test_production_docker_and_compose_hardening():
     compose_prod = (REPO_ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
     assert "internal: true" in compose_prod
     assert "celery_beat:" in compose_prod
+    assert "REDISCLI_AUTH" in compose_prod
     assert "3306:3306" not in compose_prod
     assert "6379:6379" not in compose_prod
+
+    reqs = (REPO_ROOT / "backend" / "requirements.txt").read_text(encoding="utf-8")
+    assert "redis>=6.1.0" in reqs
