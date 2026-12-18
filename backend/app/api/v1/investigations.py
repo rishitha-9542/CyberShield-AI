@@ -77,6 +77,53 @@ def list_investigations():
     )
 
 
+@investigations_bp.get("/summary")
+@require_permissions("investigations:read")
+def investigations_summary():
+    """Return RBAC-scoped investigation workload, findings, and evidence summary."""
+    authorized = _get_authorized_investigations()
+    inv_ids = [inv.id for inv in authorized]
+
+    by_status: dict[str, int] = {}
+    open_investigations = 0
+    unassigned_open_investigations = 0
+
+    for inv in authorized:
+        st = (inv.status or "unknown").lower()
+        by_status[st] = by_status.get(st, 0) + 1
+        if st not in {"closed", "completed", "resolved"}:
+            open_investigations += 1
+            if inv.assigned_to is None:
+                unassigned_open_investigations += 1
+
+    total_findings = (
+        InvestigationFinding.query.filter(
+            InvestigationFinding.investigation_id.in_(inv_ids)
+        ).count()
+        if inv_ids
+        else 0
+    )
+    total_evidence_items = (
+        InvestigationEvidence.query.filter(
+            InvestigationEvidence.investigation_id.in_(inv_ids)
+        ).count()
+        if inv_ids
+        else 0
+    )
+
+    return success_response(
+        data={
+            "total_investigations": len(authorized),
+            "open_investigations": open_investigations,
+            "unassigned_open_investigations": unassigned_open_investigations,
+            "by_status": by_status,
+            "total_findings": total_findings,
+            "total_evidence_items": total_evidence_items,
+        },
+        status_code=200,
+    )
+
+
 @investigations_bp.get("/export")
 @require_permissions("investigations:read")
 def export_investigations():
