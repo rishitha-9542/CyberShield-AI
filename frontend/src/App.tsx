@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminUsersPage } from "./features/admin/AdminUsersPage";
+import { AuditLogsPage } from "./features/admin/AuditLogsPage";
 import { AlertsPage } from "./features/alerts/AlertsPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProfileMfaPage } from "./features/auth/ProfileMfaPage";
@@ -339,6 +340,16 @@ export const App: React.FC = () => {
           <ProtectedRoute requiredPermission="incidents:read">
             <SocLayout>
               <PlaybooksPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/audit"
+        element={
+          <ProtectedRoute requiredPermission="audit:read">
+            <SocLayout>
+              <AuditLogsPage />
             </SocLayout>
           </ProtectedRoute>
         }
