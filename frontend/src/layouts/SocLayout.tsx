@@ -21,6 +21,7 @@ import {
   UserCheck,
   Users,
   ScrollText,
+  KeyRound,
   LogOut,
   BrainCircuit,
   Cpu,
@@ -192,6 +193,12 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
             <Link to="/admin/audit" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
               <ScrollText className="w-4 h-4 text-soc-accent" />
               <span>Audit Explorer</span>
+            </Link>
+          )}
+          {hasPermission("roles:read") && (
+            <Link to="/admin/roles" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+              <KeyRound className="w-4 h-4 text-soc-accent" />
+              <span>Roles & RBAC</span>
             </Link>
           )}
         </nav>
