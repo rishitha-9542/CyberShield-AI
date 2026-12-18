@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fetchSlaOverview, fetchSlaTracking } from "../../api/soc";
+import { exportSlaTrackingApi, fetchSlaOverview, fetchSlaTracking } from "../../api/soc";
 import type { SlaOverviewData, SlaTrackingItem } from "../../types/soc";
 
 export const SlaMonitoringPage: React.FC = () => {
@@ -29,13 +29,45 @@ export const SlaMonitoringPage: React.FC = () => {
       ]
     : [];
 
+  const handleExport = async (format: "csv" | "json") => {
+    try {
+      const blob = await exportSlaTrackingApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `sla-tracking.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export SLA tracking as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h2 className="text-2xl font-semibold text-white">SLA & Escalation Monitoring</h2>
-        <p className="text-sm text-slate-400">
-          Elapsed-time SLA tracking for incidents and cases (wall-clock elapsed time).
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">SLA & Escalation Monitoring</h2>
+          <p className="text-sm text-slate-400">
+            Elapsed-time SLA tracking for incidents and cases (wall-clock elapsed time).
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </header>
 
       {overview && (
