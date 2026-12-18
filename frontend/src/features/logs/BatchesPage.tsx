@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { fetchBatchErrors, fetchBatches, retryBatchApi } from "../../api/logs";
+import { exportBatchesApi, fetchBatchErrors, fetchBatches, retryBatchApi } from "../../api/logs";
 import type { IngestionBatch, ParsingErrorItem } from "../../types/logs";
 
 export const BatchesPage: React.FC = () => {
@@ -37,13 +37,46 @@ export const BatchesPage: React.FC = () => {
     await loadBatches();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportBatchesApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `ingestion-batches.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export ingestion batches as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold text-white">Ingestion Batches & Parsing Errors</h2>
-        <p className="text-sm text-slate-400">
-          Track batch pipeline stages, deduplication counts, and inspect malformed records.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">Ingestion Batches & Parsing Errors</h2>
+          <p className="text-sm text-slate-400">
+            Track batch pipeline stages, deduplication counts, and inspect malformed records.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </div>
 
       {error && (
