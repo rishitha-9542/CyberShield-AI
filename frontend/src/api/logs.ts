@@ -112,3 +112,13 @@ export async function exportSecurityEventsApi(params: {
   });
   return res.data as Blob;
 }
+
+export async function exportLogSourcesApi(params: {
+  format: "csv" | "json";
+}): Promise<Blob> {
+  const res = await apiClient.get("/sources/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}

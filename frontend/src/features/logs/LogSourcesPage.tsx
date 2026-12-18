@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { createLogSourceApi, deactivateLogSourceApi, fetchLogSources } from "../../api/logs";
+import {
+  createLogSourceApi,
+  deactivateLogSourceApi,
+  exportLogSourcesApi,
+  fetchLogSources,
+} from "../../api/logs";
 import { useAuth } from "../../context/AuthContext";
 import type { LogSource, ParserType, SourceType } from "../../types/logs";
 
@@ -63,13 +68,46 @@ export const LogSourcesPage: React.FC = () => {
     await loadSources();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportLogSourcesApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `log-sources.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export log sources as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold text-white">Authorized Log Sources</h2>
-        <p className="text-sm text-slate-400">
-          Manage telemetry collectors, parser bindings, and ingestion health.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">Authorized Log Sources</h2>
+          <p className="text-sm text-slate-400">
+            Manage telemetry collectors, parser bindings, and ingestion health.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </div>
 
       {error && (
