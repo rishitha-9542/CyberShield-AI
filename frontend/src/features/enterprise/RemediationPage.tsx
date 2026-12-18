@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   createRemediationTask,
+  exportRemediationTasksApi,
   fetchRemediationTasks,
   RemediationTaskItem,
   verifyRemediationTask,
@@ -60,13 +61,46 @@ export const RemediationPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportRemediationTasksApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `remediation-tasks.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export remediation tasks as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-white">Remediation Workflows</h2>
-        <p className="text-sm text-slate-400">
-          Track remediation ownership, overdue tasks, and evidence-backed closure verification
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-white">Remediation Workflows</h2>
+          <p className="text-sm text-slate-400">
+            Track remediation ownership, overdue tasks, and evidence-backed closure verification
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-sm hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-sm hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </div>
 
       {error && <div className="p-3 rounded bg-red-950/60 border border-red-800 text-red-300 text-sm">{error}</div>}
