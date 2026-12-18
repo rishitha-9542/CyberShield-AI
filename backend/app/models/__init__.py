@@ -33,6 +33,7 @@ from app.models.logs import (
     SecurityEvent,
 )
 from app.models.ml import AnomalyDetectionResult, MLModel, MLModelVersion, ModelTrainingRun
+from app.models.playbook import IncidentPlaybookRun, ResponsePlaybook
 from app.models.threat_intel import ThreatIndicator, ThreatIndicatorMatch, ThreatIntelFeed
 from app.models.rbac import Permission, Role, role_permissions, user_roles
 from app.models.remediation import (
@@ -104,6 +105,7 @@ __all__ = [
     "IncidentActivity",
     "IncidentAlert",
     "IncidentAssignmentHistory",
+    "IncidentPlaybookRun",
     "IngestionBatch",
     "IntegrationConfig",
     "IntegrationExecution",
@@ -121,6 +123,7 @@ __all__ = [
     "RemediationTask",
     "ReportExecution",
     "ReportSchedule",
+    "ResponsePlaybook",
     "RevokedAccessToken",
     "RiskAcceptance",
     "RiskAssessment",
