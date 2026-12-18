@@ -1,9 +1,12 @@
 """Log ingestion, file upload, batch tracking, and event explorer API endpoints."""
 
+import csv
 from datetime import datetime
+import io
+import json
 import os
 
-from flask import Blueprint, g, request
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 from sqlalchemy import func
 
@@ -310,20 +313,23 @@ def ingestion_stats():
     )
 
 
-@logs_bp.get("")
-@require_permissions("logs:read")
-def list_events():
-    """Search, filter, and paginate normalized security events."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
+
+def _build_filtered_events_query():
+    """Build RBAC-scoped and filter-applied SecurityEvent query from request args."""
     query = SecurityEvent.query
     accessible_ids = get_accessible_source_ids(g.current_user)
     if accessible_ids is not None:
         query = query.filter(SecurityEvent.source_id.in_(accessible_ids))
     if source_id := request.args.get("source_id", type=int):
         if accessible_ids is not None and source_id not in accessible_ids:
-            return error_response("FORBIDDEN", "Not authorized for this log source", 403)
+            return None, error_response("FORBIDDEN", "Not authorized for this log source", 403)
         query = query.filter(SecurityEvent.source_id == source_id)
     if severity := request.args.get("severity", type=str):
         query = query.filter(SecurityEvent.severity == severity.lower())
@@ -347,21 +353,106 @@ def list_events():
             start_dt = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
             query = query.filter(SecurityEvent.event_timestamp >= start_dt)
         except ValueError:
-            return error_response("VALIDATION_ERROR", "Invalid start_time ISO format", 400)
+            return None, error_response("VALIDATION_ERROR", "Invalid start_time ISO format", 400)
     if end_raw := request.args.get("end_time", type=str):
         try:
             end_dt = datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
             query = query.filter(SecurityEvent.event_timestamp <= end_dt)
         except ValueError:
-            return error_response("VALIDATION_ERROR", "Invalid end_time ISO format", 400)
+            return None, error_response("VALIDATION_ERROR", "Invalid end_time ISO format", 400)
+    return query.order_by(SecurityEvent.event_timestamp.desc(), SecurityEvent.id.desc()), None
 
-    pagination = query.order_by(
-        SecurityEvent.event_timestamp.desc(), SecurityEvent.id.desc()
-    ).paginate(page=page, per_page=per_page, error_out=False)
+
+@logs_bp.get("")
+@require_permissions("logs:read")
+def list_events():
+    """Search, filter, and paginate normalized security events."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+
+    query, err = _build_filtered_events_query()
+    if err is not None:
+        return err
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
         data={"events": [serialize_security_event(ev) for ev in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@logs_bp.get("/export")
+@require_permissions("logs:read")
+def export_events():
+    """Export RBAC-scoped filtered normalized security events as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    query, err = _build_filtered_events_query()
+    if err is not None:
+        return err
+
+    events = query.limit(limit).all()
+    serialized = [serialize_security_event(ev) for ev in events]
+
+    record_audit_event(
+        event_type="logs.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="security_event",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"events": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=security-events.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "event_uuid",
+            "event_timestamp",
+            "source_id",
+            "hostname",
+            "source_ip",
+            "destination_ip",
+            "username",
+            "event_category",
+            "event_action",
+            "severity",
+            "protocol",
+        ]
+    )
+    for ev in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(ev.get("id")),
+                _safe_csv_cell(ev.get("event_uuid")),
+                _safe_csv_cell(ev.get("event_timestamp")),
+                _safe_csv_cell(ev.get("source_id")),
+                _safe_csv_cell(ev.get("hostname")),
+                _safe_csv_cell(ev.get("source_ip")),
+                _safe_csv_cell(ev.get("destination_ip")),
+                _safe_csv_cell(ev.get("username")),
+                _safe_csv_cell(ev.get("event_category")),
+                _safe_csv_cell(ev.get("event_action")),
+                _safe_csv_cell(ev.get("severity")),
+                _safe_csv_cell(ev.get("protocol")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=security-events.csv"},
     )
 
 
