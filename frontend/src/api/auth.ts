@@ -110,3 +110,11 @@ export async function fetchAuditLogs(page = 1): Promise<ApiResponse<{ logs: Audi
   );
   return res.data;
 }
+
+export async function exportUsersApi(params: { format: "csv" | "json" }): Promise<Blob> {
+  const res = await apiClient.get("/users/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
