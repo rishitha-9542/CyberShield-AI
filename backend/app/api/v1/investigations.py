@@ -1,6 +1,10 @@
 """Investigation Workspace REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -31,14 +35,17 @@ from app.utils.responses import error_response, success_response
 investigations_bp = Blueprint("investigations", __name__, url_prefix="/investigations")
 
 
-@investigations_bp.get("")
-@require_permissions("investigations:read")
-def list_investigations():
-    """List investigations linked to authorized incidents."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
-    incident_id = request.args.get("incident_id", type=int)
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
+
+def _get_authorized_investigations():
+    """Return RBAC-scoped Investigation records."""
+    incident_id = request.args.get("incident_id", type=int)
     query = Investigation.query
     if incident_id:
         query = query.filter(Investigation.incident_id == incident_id)
@@ -49,6 +56,16 @@ def list_investigations():
         inc = db.session.get(SecurityIncident, inv.incident_id)
         if inc and user_can_access_incident(g.current_user, inc):
             authorized.append(inv)
+    return authorized
+
+
+@investigations_bp.get("")
+@require_permissions("investigations:read")
+def list_investigations():
+    """List investigations linked to authorized incidents."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    authorized = _get_authorized_investigations()
 
     start = (page - 1) * per_page
     end = start + per_page
@@ -57,6 +74,66 @@ def list_investigations():
         data={"investigations": [serialize_investigation(i) for i in paged]},
         meta={"page": page, "per_page": per_page, "total": len(authorized)},
         status_code=200,
+    )
+
+
+@investigations_bp.get("/export")
+@require_permissions("investigations:read")
+def export_investigations():
+    """Export authorized investigations as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    authorized = _get_authorized_investigations()[:limit]
+    serialized = [serialize_investigation(i) for i in authorized]
+
+    record_audit_event(
+        event_type="investigations.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="investigation",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"investigations": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=investigations.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "investigation_ref",
+            "incident_id",
+            "title",
+            "status",
+            "assigned_to",
+            "created_at",
+        ]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("investigation_ref")),
+                _safe_csv_cell(item.get("incident_id")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("assigned_to")),
+                _safe_csv_cell(item.get("created_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=investigations.csv"},
     )
 
 
