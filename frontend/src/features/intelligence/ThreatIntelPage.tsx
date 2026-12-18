@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   createThreatIocApi,
   expireStaleIocsApi,
+  exportThreatIocsApi,
   fetchThreatFeeds,
   fetchThreatIocs,
   fetchThreatMatches,
@@ -110,6 +111,21 @@ export const ThreatIntelPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportThreatIocsApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `threat-iocs.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export IOCs as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap justify-between items-center gap-4">
@@ -119,22 +135,38 @@ export const ThreatIntelPage: React.FC = () => {
             Manage STIX2/JSON/CSV feeds, normalized IOCs, and event matches.
           </p>
         </div>
-        {canWrite && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={handleExpireStale}
-              className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
-            >
-              Expire Stale IOCs
-            </button>
-            <button
-              onClick={handleRunMatch}
-              className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
-            >
-              Match IOCs Against Events
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+          {canWrite && (
+            <>
+              <button
+                onClick={handleExpireStale}
+                className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+              >
+                Expire Stale IOCs
+              </button>
+              <button
+                onClick={handleRunMatch}
+                className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
+              >
+                Match IOCs Against Events
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
       {error && <p className="text-sm text-red-300">{error}</p>}
