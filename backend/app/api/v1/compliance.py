@@ -1,9 +1,14 @@
 """REST API endpoints for compliance frameworks, controls, assessments, evidence, and gaps."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 
 from app.extensions import db
 from app.models.compliance import ComplianceAssessment, ComplianceFramework, ComplianceGap
+from app.services.audit_service import record_audit_event
 from app.services.compliance_service import (
     _accessible_controls,
     assess_control,
@@ -45,6 +50,73 @@ def list_controls_endpoint(framework_id: int):
             "framework": calculate_framework_score(fw, g.current_user),
             "controls": [serialize_control(c) for c in controls],
         }
+    )
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@compliance_bp.route("/frameworks/<int:framework_id>/export", methods=["GET"])
+@require_permissions("compliance:read")
+def export_controls_endpoint(framework_id: int):
+    """Export authorized compliance framework controls as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    fw = db.session.get(ComplianceFramework, framework_id)
+    if not fw:
+        return error_response("Compliance framework not found", "NOT_FOUND", 404)
+
+    fw_summary = calculate_framework_score(fw, g.current_user)
+    controls = [serialize_control(c) for c in _accessible_controls(framework_id, g.current_user)]
+
+    record_audit_event(
+        event_type="compliance.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="compliance_framework",
+        resource_id=framework_id,
+        details={"format": export_format, "count": len(controls)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"framework": fw_summary, "controls": controls}, indent=2),
+            mimetype="application/json",
+            headers={
+                "Content-Disposition": f"attachment; filename=compliance-{framework_id}.json"
+            },
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "control_code", "title", "category", "status", "verification_mode"]
+    )
+    for item in controls:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("control_code")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("category")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("verification_mode")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename=compliance-{framework_id}.csv"
+        },
     )
 
 
