@@ -135,6 +135,66 @@ def update_alert_status(alert_id: int):
     return success_response(data={"alert": serialize_alert(updated)}, status_code=200)
 
 
+@alerts_bp.post("/bulk-status")
+@require_permissions("alerts:triage")
+def bulk_update_alert_status():
+    """Transition lifecycle status for multiple authorized alerts in one request."""
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return error_response("INVALID_JSON", "Request body must be valid JSON", 400)
+
+    raw_ids = payload.get("alert_ids")
+    if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 100:
+        return error_response(
+            "VALIDATION_ERROR",
+            "alert_ids must be a non-empty list of at most 100 alert IDs",
+            400,
+        )
+    try:
+        alert_ids = list(dict.fromkeys(int(item) for item in raw_ids))
+    except (TypeError, ValueError):
+        return error_response("VALIDATION_ERROR", "alert_ids must contain integers", 400)
+
+    status_payload = {
+        "status": payload.get("status"),
+        "resolution_notes": payload.get("resolution_notes"),
+    }
+    try:
+        data = UpdateAlertStatusSchema().load(
+            {k: v for k, v in status_payload.items() if v is not None}
+        )
+    except ValidationError as exc:
+        return error_response("VALIDATION_ERROR", "Validation failed", 400, exc.messages)
+
+    updated_ids = []
+    skipped = []
+    for aid in alert_ids:
+        alert = db.session.get(Alert, aid)
+        if not alert:
+            skipped.append({"alert_id": aid, "reason": "not_found"})
+            continue
+        if _check_alert_access(alert) is not None:
+            skipped.append({"alert_id": aid, "reason": "forbidden"})
+            continue
+        transition_alert_status(
+            alert=alert,
+            new_status=data["status"],
+            actor_id=g.current_user.id,
+            actor_email=g.current_user.email,
+            resolution_notes=data.get("resolution_notes"),
+        )
+        updated_ids.append(aid)
+
+    return success_response(
+        data={
+            "updated_count": len(updated_ids),
+            "updated_ids": updated_ids,
+            "skipped": skipped,
+        },
+        status_code=200,
+    )
+
+
 @alerts_bp.patch("/<int:alert_id>/assign")
 @require_permissions("alerts:triage")
 def assign_alert_endpoint(alert_id: int):
