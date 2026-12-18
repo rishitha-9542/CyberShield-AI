@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { fetchAuditLogs, fetchRoles, fetchUsers, updateUserAdmin } from "../../api/auth";
+import {
+  exportUsersApi,
+  fetchAuditLogs,
+  fetchRoles,
+  fetchUsers,
+  updateUserAdmin,
+} from "../../api/auth";
 import type { AuditLogEntry, AuthUser, RoleSummary } from "../../types/auth";
 
 export const AdminUsersPage: React.FC = () => {
@@ -27,10 +33,38 @@ export const AdminUsersPage: React.FC = () => {
     await loadData();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    const blob = await exportUsersApi({ format });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `users.${format}`;
+    link.click();
+    window.URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-soc-border bg-soc-panel p-6">
-        <h2 className="text-xl font-semibold text-white mb-4">User & RBAC Administration</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <h2 className="text-xl font-semibold text-white">User & RBAC Administration</h2>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => handleExport("csv")}
+              className="rounded-lg border border-soc-border bg-soc-bg px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white"
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExport("json")}
+              className="rounded-lg border border-soc-border bg-soc-bg px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white"
+            >
+              Export JSON
+            </button>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-soc-border text-xs uppercase text-slate-400">
