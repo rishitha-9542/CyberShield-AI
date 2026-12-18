@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import {
   Shield,
+  BookOpen,
   Activity,
   AlertTriangle,
   ShieldAlert,
@@ -117,6 +118,10 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
           <Link to="/soc/incidents" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <ShieldAlert className="w-4 h-4 text-soc-accent" />
             <span>Incidents</span>
+          </Link>
+          <Link to="/soc/playbooks" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <BookOpen className="w-4 h-4 text-soc-accent" />
+            <span>Playbooks</span>
           </Link>
           <Link to="/soc/investigations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Microscope className="w-4 h-4 text-soc-accent" />
