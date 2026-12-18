@@ -301,3 +301,106 @@ def encrypt_feed_api_key(raw_key: str | None) -> bytes | None:
     if not raw_key:
         return None
     return encrypt_mfa_secret(raw_key.strip())
+
+
+def lookup_indicator(
+    raw_value: str, accessible_source_ids: list[int] | None = None
+) -> dict[str, Any]:
+    """Look up an observable against active non-expired ThreatIndicators."""
+    cleaned = (raw_value or "").strip().lower()
+    if not cleaned:
+        raise ValueError("value query parameter is required")
+    val_hash = hash_token(cleaned)
+    now = datetime.now(timezone.utc)
+
+    ind = ThreatIndicator.query.filter_by(value_hash=val_hash, is_active=True).first()
+    if not ind:
+        return {"found": False, "value": cleaned, "indicator": None, "authorized_match_count": 0}
+    exp = ind.expires_at
+    if exp and exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp and exp <= now:
+        return {"found": False, "value": cleaned, "indicator": None, "authorized_match_count": 0}
+
+    match_q = ThreatIndicatorMatch.query.filter_by(indicator_id=ind.id)
+    if accessible_source_ids is not None:
+        match_q = (
+            match_q.filter(ThreatIndicatorMatch.source_id.in_(accessible_source_ids))
+            if accessible_source_ids
+            else match_q.filter(ThreatIndicatorMatch.id == -1)
+        )
+    return {
+        "found": True,
+        "value": cleaned,
+        "indicator": {
+            "id": ind.id,
+            "ioc_type": ind.ioc_type,
+            "value": ind.value,
+            "confidence": ind.confidence,
+            "severity": ind.severity,
+            "source_name": ind.source_name,
+            "tags": ind.tags or [],
+            "expires_at": ind.expires_at.isoformat() if ind.expires_at else None,
+        },
+        "authorized_match_count": match_q.count(),
+    }
+
+
+def bulk_import_indicators(items: list[dict[str, Any]], actor: Any) -> dict[str, Any]:
+    """Validate, normalize, and bulk-import up to 500 IOC records."""
+    if not isinstance(items, list) or not items:
+        raise ValueError("items must be a non-empty list")
+    if len(items) > 500:
+        raise ValueError("Maximum 500 IOC items per bulk import")
+
+    imported = 0
+    errors: list[dict[str, Any]] = []
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append({"index": idx, "error": "Item must be an object"})
+            continue
+        ind, err = upsert_indicator(
+            ioc_type=str(item.get("ioc_type") or ""),
+            raw_value=str(item.get("value") or ""),
+            confidence=int(item.get("confidence", 75)),
+            severity=str(item.get("severity") or "medium").lower(),
+            source_name=str(item.get("source_name") or "bulk_import"),
+            tags=item.get("tags") or [],
+            expires_in_days=item.get("expires_in_days", 30),
+        )
+        if err or not ind:
+            errors.append({"index": idx, "value": item.get("value"), "error": err or "Invalid IOC"})
+        else:
+            imported += 1
+
+    record_audit_event(
+        event_type="threat_intel.ioc.bulk_imported",
+        outcome="success",
+        actor_id=actor.id,
+        actor_email=actor.email,
+        resource_type="threat_indicator",
+        details={"imported": imported, "error_count": len(errors)},
+    )
+    return {"imported": imported, "error_count": len(errors), "errors": errors[:50]}
+
+
+def expire_stale_indicators(actor: Any) -> dict[str, Any]:
+    """Deactivate ThreatIndicators whose expires_at timestamp has passed."""
+    now = datetime.now(timezone.utc)
+    stale = ThreatIndicator.query.filter(
+        ThreatIndicator.is_active.is_(True),
+        ThreatIndicator.expires_at.isnot(None),
+        ThreatIndicator.expires_at <= now,
+    ).all()
+    for ind in stale:
+        ind.is_active = False
+    db.session.commit()
+    record_audit_event(
+        event_type="threat_intel.iocs.expired",
+        outcome="success",
+        actor_id=actor.id,
+        actor_email=actor.email,
+        resource_type="threat_indicator",
+        details={"expired_count": len(stale)},
+    )
+    return {"expired_count": len(stale)}

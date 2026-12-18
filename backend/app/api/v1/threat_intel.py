@@ -15,7 +15,10 @@ from app.schemas.threat_intel import (
 from app.services.audit_service import record_audit_event
 from app.services.ingestion_service import get_accessible_source_ids, user_can_access_source
 from app.services.threat_intel_service import (
+    bulk_import_indicators,
     encrypt_feed_api_key,
+    expire_stale_indicators,
+    lookup_indicator,
     match_iocs_against_events,
     serialize_feed,
     upsert_indicator,
@@ -237,3 +240,37 @@ def list_ioc_matches():
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
     )
+
+
+@ti_bp.get("/lookup")
+@require_permissions("ti:read")
+def lookup_ioc_endpoint():
+    """Look up an observable value against active non-expired IOCs."""
+    raw_value = request.args.get("value", "")
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    try:
+        res = lookup_indicator(raw_value, accessible_source_ids=accessible_ids)
+        return success_response(data=res, status_code=200)
+    except ValueError as exc:
+        return error_response("VALIDATION_ERROR", str(exc), 400)
+
+
+@ti_bp.post("/iocs/bulk")
+@require_permissions("ti:write")
+def bulk_import_iocs_endpoint():
+    """Validate and bulk-import IOC records."""
+    payload = request.get_json(silent=True) or {}
+    items = payload.get("items") if isinstance(payload, dict) else payload
+    try:
+        res = bulk_import_indicators(items, g.current_user)
+        return success_response(data=res, status_code=200)
+    except ValueError as exc:
+        return error_response("VALIDATION_ERROR", str(exc), 400)
+
+
+@ti_bp.post("/iocs/expire")
+@require_permissions("ti:write")
+def expire_iocs_endpoint():
+    """Deactivate expired ThreatIndicators."""
+    res = expire_stale_indicators(g.current_user)
+    return success_response(data=res, status_code=200)
