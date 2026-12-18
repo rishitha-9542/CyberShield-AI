@@ -265,3 +265,83 @@ def evaluate_events_for_batch(batch_id: int) -> dict[str, int]:
                 db.session.rollback()
 
     return {"events_evaluated": len(events), "rules_evaluated": len(rules), "detections": matches}
+
+
+def simulate_rule_conditions(
+    condition_json: dict[str, Any],
+    accessible_source_ids: list[int] | None,
+    source_id: int | None = None,
+    limit: int = 100,
+) -> dict[str, Any]:
+    """Dry-run a validated rule definition against recent authorized SecurityEvents."""
+    capped_limit = min(200, max(1, int(limit)))
+    query = SecurityEvent.query
+    if accessible_source_ids is not None:
+        if source_id is not None and source_id not in accessible_source_ids:
+            raise PermissionError("Not authorized to simulate against the specified log source")
+        if not accessible_source_ids:
+            return {
+                "dry_run": True,
+                "evaluated_count": 0,
+                "matched_count": 0,
+                "matched_events": [],
+            }
+        query = query.filter(SecurityEvent.source_id.in_(accessible_source_ids))
+    if source_id is not None:
+        query = query.filter(SecurityEvent.source_id == source_id)
+
+    events = query.order_by(SecurityEvent.event_timestamp.desc()).limit(capped_limit).all()
+    matched = [ev for ev in events if event_matches_conditions(ev, condition_json)]
+    return {
+        "dry_run": True,
+        "evaluated_count": len(events),
+        "matched_count": len(matched),
+        "matched_events": [
+            {
+                "id": ev.id,
+                "event_uuid": ev.event_uuid,
+                "source_id": ev.source_id,
+                "event_timestamp": ev.event_timestamp.isoformat() if ev.event_timestamp else None,
+                "hostname": ev.hostname,
+                "source_ip": ev.source_ip,
+                "username": ev.username,
+                "event_category": ev.event_category,
+                "event_action": ev.event_action,
+                "severity": ev.severity,
+            }
+            for ev in matched[:50]
+        ],
+    }
+
+
+def get_mitre_attack_coverage() -> dict[str, Any]:
+    """Aggregate enabled and total detection rules across MITRE ATT&CK tactics and techniques."""
+    seed_default_detection_rules()
+    rules = DetectionRule.query.all()
+    tactics: dict[str, dict[str, Any]] = {}
+    for rule in rules:
+        tactic = rule.mitre_tactic or "Unmapped"
+        entry = tactics.setdefault(
+            tactic,
+            {"tactic": tactic, "total_rules": 0, "enabled_rules": 0, "techniques": set()},
+        )
+        entry["total_rules"] += 1
+        if rule.is_enabled:
+            entry["enabled_rules"] += 1
+        if rule.mitre_technique:
+            entry["techniques"].add(rule.mitre_technique)
+
+    formatted = [
+        {
+            "tactic": v["tactic"],
+            "total_rules": v["total_rules"],
+            "enabled_rules": v["enabled_rules"],
+            "techniques": sorted(v["techniques"]),
+        }
+        for v in sorted(tactics.values(), key=lambda x: x["tactic"])
+    ]
+    return {
+        "total_rules": len(rules),
+        "enabled_rules": sum(1 for r in rules if r.is_enabled),
+        "tactics": formatted,
+    }

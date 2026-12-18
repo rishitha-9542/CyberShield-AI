@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { createRuleApi, deleteRuleApi, fetchRules, updateRuleApi } from "../../api/detection";
+import {
+  createRuleApi,
+  deleteRuleApi,
+  fetchMitreCoverageApi,
+  fetchRules,
+  simulateRuleApi,
+  updateRuleApi,
+} from "../../api/detection";
 import { useAuth } from "../../context/AuthContext";
 import type { AlertSeverity, DetectionRule, RuleType } from "../../types/detection";
 
@@ -20,17 +27,47 @@ export const DetectionRulesPage: React.FC = () => {
   const [field, setField] = useState("event_action");
   const [operator, setOperator] = useState("eq");
   const [value, setValue] = useState("login_failed");
+  const [simResult, setSimResult] = useState<{
+    evaluated_count: number;
+    matched_count: number;
+  } | null>(null);
+  const [mitreTactics, setMitreTactics] = useState<
+    Array<{ tactic: string; enabled_rules: number; total_rules: number }>
+  >([]);
 
   const loadRules = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchRules();
+      const [res, mitreRes] = await Promise.all([
+        fetchRules(),
+        fetchMitreCoverageApi().catch(() => null),
+      ]);
       if (res.success && res.data) setRules(res.data.rules);
+      if (mitreRes?.success && mitreRes.data) setMitreTactics(mitreRes.data.tactics || []);
     } catch {
       setError("Failed to load detection rules.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSimulate = async () => {
+    setError(null);
+    setSimResult(null);
+    try {
+      const res = await simulateRuleApi({
+        logic: "AND",
+        conditions: [{ field, operator, value }],
+      });
+      if (res.success && res.data) {
+        setSimResult({
+          evaluated_count: res.data.evaluated_count,
+          matched_count: res.data.matched_count,
+        });
+      }
+    } catch {
+      setError("Failed to run dry-run rule simulation.");
     }
   };
 
@@ -190,13 +227,44 @@ export const DetectionRulesPage: React.FC = () => {
               className="flex-1 rounded-lg border border-soc-border bg-soc-bg px-3 py-2 text-sm text-white"
             />
             <button
+              type="button"
+              onClick={handleSimulate}
+              className="rounded-lg border border-soc-accent px-4 py-2 text-sm font-semibold text-soc-accent hover:bg-slate-800"
+            >
+              Dry-Run Simulate
+            </button>
+            <button
               type="submit"
               className="rounded-lg bg-soc-accent px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-300"
             >
               Create Rule
             </button>
           </div>
+          {simResult && (
+            <p className="text-xs text-sky-300">
+              Dry-Run Simulation: {simResult.matched_count} matched out of{" "}
+              {simResult.evaluated_count} recent events (no alerts created).
+            </p>
+          )}
         </form>
+      )}
+
+      {mitreTactics.length > 0 && (
+        <div className="rounded-xl border border-soc-border bg-soc-panel p-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            MITRE ATT&amp;CK Tactic Coverage
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {mitreTactics.map((t) => (
+              <span
+                key={t.tactic}
+                className="rounded-lg border border-soc-border bg-soc-bg px-3 py-1 text-xs text-slate-200"
+              >
+                {t.tactic}: {t.enabled_rules}/{t.total_rules} enabled
+              </span>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
