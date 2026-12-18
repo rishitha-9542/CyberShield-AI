@@ -33,3 +33,14 @@ export async function fetchAuditLogs(params: {
     meta: res.data?.meta ?? { page: 1, per_page: 25, total: 0 },
   };
 }
+
+export async function exportAuditLogsApi(params: {
+  format: "csv" | "json";
+  event_type?: string;
+}): Promise<Blob> {
+  const res = await apiClient.get("/audit/logs/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
