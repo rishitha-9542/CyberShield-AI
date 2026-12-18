@@ -113,6 +113,15 @@ def export_vulns_endpoint():
     )
 
 
+@vulnerabilities_bp.route("/summary", methods=["GET"])
+@require_permissions("vuln:read")
+def vulnerabilities_summary_endpoint():
+    """Return RBAC-scoped vulnerability posture and exposure summary."""
+    from app.services.vulnerability_service import get_vulnerability_summary
+
+    return success_response(get_vulnerability_summary(g.current_user), status_code=200)
+
+
 @vulnerabilities_bp.route("", methods=["POST"])
 @require_permissions("vuln:write")
 def create_vuln_endpoint():
