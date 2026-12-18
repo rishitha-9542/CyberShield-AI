@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   addAlertNoteApi,
   bulkUpdateAlertStatusApi,
+  exportAlertsApi,
   fetchAlertDetail,
   fetchAlerts,
   updateAlertStatusApi,
@@ -90,6 +91,25 @@ export const AlertsPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportAlertsApi({
+        format,
+        severity: severityFilter || undefined,
+        status: statusFilter || undefined,
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `security-alerts.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export alerts as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header>
@@ -137,6 +157,20 @@ export const AlertsPage: React.FC = () => {
           className="rounded-lg bg-soc-accent px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-300"
         >
           Apply Filters
+        </button>
+        <button
+          type="button"
+          onClick={() => handleExport("csv")}
+          className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-sm text-slate-200 hover:text-white"
+        >
+          Export CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => handleExport("json")}
+          className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-sm text-slate-200 hover:text-white"
+        >
+          Export JSON
         </button>
       </form>
 
