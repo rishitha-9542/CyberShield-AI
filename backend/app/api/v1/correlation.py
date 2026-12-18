@@ -1,6 +1,10 @@
 """Cross-Source Event Correlation & Enrichment REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -102,10 +106,16 @@ def trigger_correlation():
     return success_response(data=res, status_code=200)
 
 
-@correlation_bp.get("/groups")
-@require_permissions("rules:read")
-def list_correlation_groups():
-    """List correlation groups scoped to the user's accessible log sources."""
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+def _get_accessible_groups():
+    """Return RBAC-scoped CorrelationGroup records."""
     accessible_ids = get_accessible_source_ids(g.current_user)
     groups = CorrelationGroup.query.order_by(
         CorrelationGroup.enriched_risk_score.desc(), CorrelationGroup.id.desc()
@@ -114,10 +124,75 @@ def list_correlation_groups():
     if accessible_ids is not None:
         acc_set = set(accessible_ids)
         groups = [g_item for g_item in groups if set(g_item.source_ids or []).issubset(acc_set)]
+    return groups
 
+
+@correlation_bp.get("/groups")
+@require_permissions("rules:read")
+def list_correlation_groups():
+    """List correlation groups scoped to the user's accessible log sources."""
+    groups = _get_accessible_groups()
     return success_response(
         data={"groups": [serialize_correlation_group(grp) for grp in groups]},
         status_code=200,
+    )
+
+
+@correlation_bp.get("/groups/export")
+@require_permissions("rules:read")
+def export_correlation_groups():
+    """Export authorized correlation groups as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    groups = _get_accessible_groups()[:limit]
+    serialized = [serialize_correlation_group(grp) for grp in groups]
+
+    record_audit_event(
+        event_type="correlation.groups.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="correlation_group",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"groups": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=correlation-groups.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "group_key",
+            "severity",
+            "enriched_risk_score",
+            "distinct_sources_count",
+            "event_count",
+        ]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("group_key")),
+                _safe_csv_cell(item.get("severity")),
+                _safe_csv_cell(item.get("enriched_risk_score")),
+                _safe_csv_cell(item.get("distinct_sources_count")),
+                _safe_csv_cell(item.get("event_count")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=correlation-groups.csv"},
     )
 
 
