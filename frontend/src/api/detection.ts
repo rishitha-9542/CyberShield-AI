@@ -122,6 +122,22 @@ export async function fetchAlertDetail(alertId: number): Promise<
   return res.data;
 }
 
+export async function bulkUpdateAlertStatusApi(
+  alertIds: number[],
+  status: AlertStatus,
+  resolutionNotes?: string
+): Promise<ApiResponse<{ updated_count: number; updated_ids: number[] }>> {
+  const res = await apiClient.post<ApiResponse<{ updated_count: number; updated_ids: number[] }>>(
+    "/alerts/bulk-status",
+    {
+      alert_ids: alertIds,
+      status,
+      resolution_notes: resolutionNotes,
+    }
+  );
+  return res.data;
+}
+
 export async function updateAlertStatusApi(
   alertId: number,
   status: AlertStatus,
