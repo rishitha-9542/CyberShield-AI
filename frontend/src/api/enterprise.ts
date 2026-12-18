@@ -95,6 +95,17 @@ export async function createVulnerability(payload: Record<string, any>) {
   return res.data.data;
 }
 
+export async function exportVulnerabilitiesApi(params: {
+  format: "csv" | "json";
+  search?: string;
+}): Promise<Blob> {
+  const res = await apiClient.get("/vulnerabilities/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function fetchRemediationTasks(params?: Record<string, string | number>) {
   const res = await apiClient.get("/remediation/tasks", { params });
   return res.data.data;

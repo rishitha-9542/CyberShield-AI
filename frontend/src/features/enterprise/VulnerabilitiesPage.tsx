@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   createVulnerability,
+  exportVulnerabilitiesApi,
   fetchVulnerabilities,
   VulnerabilityItem,
 } from "../../api/enterprise";
@@ -51,6 +52,24 @@ export const VulnerabilitiesPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportVulnerabilitiesApi({
+        format,
+        search: search || undefined,
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `vulnerabilities.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export vulnerabilities as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -72,6 +91,20 @@ export const VulnerabilitiesPage: React.FC = () => {
             className="px-3 py-1.5 rounded bg-soc-accent text-slate-950 font-semibold text-sm"
           >
             Search
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-sm hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-sm hover:text-white"
+          >
+            Export JSON
           </button>
         </div>
       </div>
