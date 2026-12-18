@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { fetchDetectionResults } from "../../api/detection";
+import { exportDetectionResultsApi, fetchDetectionResults } from "../../api/detection";
 import type { DetectionResultItem } from "../../types/detection";
 
 export const DetectionResultsPage: React.FC = () => {
@@ -17,13 +17,46 @@ export const DetectionResultsPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportDetectionResultsApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `detection-results.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export detection results as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h2 className="text-2xl font-semibold text-white">Detection Results Explorer</h2>
-        <p className="text-sm text-slate-400">
-          Inspect matched rules, source events, and observed evidence.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">Detection Results Explorer</h2>
+          <p className="text-sm text-slate-400">
+            Inspect matched rules, source events, and observed evidence.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </header>
 
       {error && <p className="text-sm text-red-300">{error}</p>}
