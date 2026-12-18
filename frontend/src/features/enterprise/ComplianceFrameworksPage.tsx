@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   assessComplianceControl,
   ComplianceFrameworkScore,
+  exportComplianceControlsApi,
   fetchComplianceFrameworks,
   fetchFrameworkControls,
 } from "../../api/enterprise";
@@ -62,13 +63,50 @@ export const ComplianceFrameworksPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    const activeFw = frameworks.find((f) => f.name === selectedFwName) || frameworks[0];
+    if (!activeFw) return;
+    setError(null);
+    try {
+      const blob = await exportComplianceControlsApi(activeFw.framework_id, format);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `compliance-${activeFw.framework_id}.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export compliance controls as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-white">Compliance Frameworks</h2>
-        <p className="text-sm text-slate-400">
-          ISO/IEC 27001, NIST CSF, and CIS Controls readiness tracking (internal assessment only; not formal certification)
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-white">Compliance Frameworks</h2>
+          <p className="text-sm text-slate-400">
+            ISO/IEC 27001, NIST CSF, and CIS Controls readiness tracking (internal assessment only; not formal certification)
+          </p>
+        </div>
+        {frameworks.length > 0 && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => handleExport("csv")}
+              className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-xs font-semibold hover:text-white"
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExport("json")}
+              className="px-3 py-1.5 rounded border border-soc-border bg-soc-panel text-slate-200 text-xs font-semibold hover:text-white"
+            >
+              Export JSON
+            </button>
+          </div>
+        )}
       </div>
 
       {error && <div className="p-3 rounded bg-red-950/60 border border-red-800 text-red-300 text-sm">{error}</div>}
