@@ -84,6 +84,55 @@ def list_cases():
     )
 
 
+@cases_bp.get("/summary")
+@require_permissions("cases:read")
+def cases_summary():
+    """Return RBAC-scoped security case backlog, overdue, and breakdown metrics."""
+    authorized = _get_authorized_filtered_cases()
+    now = datetime.now(timezone.utc)
+
+    by_status: dict[str, int] = {}
+    by_severity: dict[str, int] = {}
+    by_priority: dict[str, int] = {}
+    open_cases = 0
+    unassigned_open_cases = 0
+    overdue_cases = 0
+
+    for item in authorized:
+        st = (item.status or "unknown").lower()
+        sev = (item.severity or "unknown").lower()
+        pri = (item.priority or "unknown").lower()
+        by_status[st] = by_status.get(st, 0) + 1
+        by_severity[sev] = by_severity.get(sev, 0) + 1
+        by_priority[pri] = by_priority.get(pri, 0) + 1
+
+        if st not in {"resolved", "closed"}:
+            open_cases += 1
+            if item.owner_id is None:
+                unassigned_open_cases += 1
+            if item.due_at is not None:
+                due_utc = (
+                    item.due_at
+                    if item.due_at.tzinfo is not None
+                    else item.due_at.replace(tzinfo=timezone.utc)
+                )
+                if due_utc < now:
+                    overdue_cases += 1
+
+    return success_response(
+        data={
+            "total_cases": len(authorized),
+            "open_cases": open_cases,
+            "unassigned_open_cases": unassigned_open_cases,
+            "overdue_cases": overdue_cases,
+            "by_status": by_status,
+            "by_severity": by_severity,
+            "by_priority": by_priority,
+        },
+        status_code=200,
+    )
+
+
 @cases_bp.get("/export")
 @require_permissions("cases:read")
 def export_cases():
