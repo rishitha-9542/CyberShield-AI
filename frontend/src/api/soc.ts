@@ -68,6 +68,17 @@ export async function exportInvestigationsApi(params: {
   return res.data as Blob;
 }
 
+export async function exportNotificationsApi(params: {
+  format: "csv" | "json";
+  unread_only?: boolean;
+}): Promise<Blob> {
+  const res = await apiClient.get("/notifications/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function createIncidentApi(
   payload: Record<string, unknown>
 ): Promise<ApiResponse<{ incident: SecurityIncident }>> {
