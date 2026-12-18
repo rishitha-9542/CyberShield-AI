@@ -226,3 +226,43 @@ def get_correlation_group(group_id: int):
         },
         status_code=200,
     )
+
+
+@correlation_bp.get("/summary")
+@require_permissions("rules:read")
+def correlation_summary():
+    """Return RBAC-scoped cross-source correlation rules and group enrichment summary."""
+    rules = CorrelationRule.query.all()
+    enabled_rules = sum(1 for r in rules if r.is_enabled)
+
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    groups = CorrelationGroup.query.all()
+    if accessible_ids is not None:
+        allowed_set = set(accessible_ids)
+        groups = [g_item for g_item in groups if set(g_item.source_ids or []).issubset(allowed_set)]
+
+    by_entity_field: dict[str, int] = {}
+    total_correlated_events = 0
+    total_ioc_matches = 0
+    high_risk_groups = 0
+
+    for grp in groups:
+        field_key = (grp.entity_field or "unknown").lower()
+        by_entity_field[field_key] = by_entity_field.get(field_key, 0) + 1
+        total_correlated_events += int(grp.event_count or 0)
+        total_ioc_matches += int(grp.ioc_match_count or 0)
+        if float(grp.enriched_risk_score or 0.0) >= 70.0:
+            high_risk_groups += 1
+
+    return success_response(
+        data={
+            "total_rules": len(rules),
+            "enabled_rules": enabled_rules,
+            "total_groups": len(groups),
+            "high_risk_groups": high_risk_groups,
+            "total_correlated_events": total_correlated_events,
+            "total_ioc_matches": total_ioc_matches,
+            "by_entity_field": by_entity_field,
+        },
+        status_code=200,
+    )
