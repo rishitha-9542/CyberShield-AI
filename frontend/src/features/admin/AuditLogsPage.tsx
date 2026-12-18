@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollText, Search } from "lucide-react";
-import { AuditLogEntry, fetchAuditLogs } from "../../api/audit";
+import { AuditLogEntry, exportAuditLogsApi, fetchAuditLogs } from "../../api/audit";
 
 export const AuditLogsPage: React.FC = () => {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
@@ -41,6 +41,24 @@ export const AuditLogsPage: React.FC = () => {
     setActiveEventType(eventTypeInput.trim());
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportAuditLogsApi({
+        format,
+        event_type: activeEventType || undefined,
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `audit-logs.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export audit logs as ${format.toUpperCase()}.`);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return (
@@ -71,6 +89,20 @@ export const AuditLogsPage: React.FC = () => {
             className="px-4 py-2 rounded-lg bg-soc-accent text-slate-950 font-semibold text-sm"
           >
             Filter
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 text-sm hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 text-sm hover:text-white"
+          >
+            Export JSON
           </button>
         </form>
       </div>
