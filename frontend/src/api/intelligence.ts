@@ -149,3 +149,13 @@ export async function exportMlAnomaliesApi(params: {
   });
   return res.data as Blob;
 }
+
+export async function exportCorrelationGroupsApi(params: {
+  format: "csv" | "json";
+}): Promise<Blob> {
+  const res = await apiClient.get("/correlation/groups/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}

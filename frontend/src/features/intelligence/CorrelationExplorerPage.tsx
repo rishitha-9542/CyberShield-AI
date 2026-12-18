@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { fetchCorrelationGroups, runCorrelationApi } from "../../api/intelligence";
+import {
+  exportCorrelationGroupsApi,
+  fetchCorrelationGroups,
+  runCorrelationApi,
+} from "../../api/intelligence";
 import type { CorrelationGroupItem } from "../../types/intelligence";
 
 export const CorrelationExplorerPage: React.FC = () => {
@@ -29,21 +33,52 @@ export const CorrelationExplorerPage: React.FC = () => {
     await load();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportCorrelationGroupsApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `correlation-groups.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export correlation groups as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header className="flex justify-between items-center">
+      <header className="flex flex-wrap justify-between items-center gap-4">
         <div>
           <h2 className="text-2xl font-semibold text-white">Event Correlation Explorer</h2>
           <p className="text-sm text-slate-400">
             Cross-source event correlation enriched with Threat Intel IOCs and ML anomaly scores.
           </p>
         </div>
-        <button
-          onClick={handleRun}
-          className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
-        >
-          Run Correlation
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+          <button
+            onClick={handleRun}
+            className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
+          >
+            Run Correlation
+          </button>
+        </div>
       </header>
 
       {error && <p className="text-sm text-red-300">{error}</p>}
