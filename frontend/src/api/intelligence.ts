@@ -110,3 +110,20 @@ export async function summarizeIncidentAIApi(
   const res = await apiClient.post(`/ai/assistant/summarize-incident/${incidentId}`);
   return res.data;
 }
+
+export async function lookupThreatIocApi(value: string): Promise<
+  ApiResponse<{
+    query: string;
+    matched: boolean;
+    indicators: ThreatIocItem[];
+    recent_matches: ThreatMatchItem[];
+  }>
+> {
+  const res = await apiClient.get("/threat-intel/lookup", { params: { value } });
+  return res.data;
+}
+
+export async function expireStaleIocsApi(): Promise<ApiResponse<{ expired_count: number }>> {
+  const res = await apiClient.post("/threat-intel/iocs/expire");
+  return res.data;
+}
