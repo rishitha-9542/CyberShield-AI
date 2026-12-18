@@ -1,12 +1,40 @@
 """Security audit log query endpoint."""
 
-from flask import Blueprint, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 
 from app.models.audit import AuditLog
+from app.services.audit_service import record_audit_event
 from app.utils.auth_decorators import require_permissions
-from app.utils.responses import success_response
+from app.utils.responses import error_response, success_response
 
 audit_bp = Blueprint("audit", __name__, url_prefix="/audit")
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+def _serialize_audit(entry: AuditLog) -> dict:
+    return {
+        "id": entry.id,
+        "actor_id": entry.actor_id,
+        "actor_email": entry.actor_email,
+        "actor_ip": entry.actor_ip,
+        "event_type": entry.event_type,
+        "outcome": entry.outcome,
+        "resource_type": entry.resource_type,
+        "resource_id": entry.resource_id,
+        "details": entry.details_json or {},
+        "created_at": entry.created_at.isoformat() if entry.created_at else None,
+    }
 
 
 @audit_bp.get("/logs")
@@ -24,23 +52,75 @@ def list_audit_logs():
     pagination = query.order_by(AuditLog.id.desc()).paginate(
         page=page, per_page=per_page, error_out=False
     )
-    items = [
-        {
-            "id": entry.id,
-            "actor_id": entry.actor_id,
-            "actor_email": entry.actor_email,
-            "actor_ip": entry.actor_ip,
-            "event_type": entry.event_type,
-            "outcome": entry.outcome,
-            "resource_type": entry.resource_type,
-            "resource_id": entry.resource_id,
-            "details": entry.details_json or {},
-            "created_at": entry.created_at.isoformat() if entry.created_at else None,
-        }
-        for entry in pagination.items
-    ]
     return success_response(
-        data={"logs": items},
+        data={"logs": [_serialize_audit(entry) for entry in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@audit_bp.get("/logs/export")
+@require_permissions("audit:read")
+def export_audit_logs():
+    """Export filtered security audit logs as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    event_type = request.args.get("event_type", type=str)
+    query = AuditLog.query
+    if event_type:
+        query = query.filter(AuditLog.event_type == event_type)
+
+    entries = query.order_by(AuditLog.id.desc()).limit(limit).all()
+    serialized = [_serialize_audit(entry) for entry in entries]
+
+    record_audit_event(
+        event_type="audit.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="audit_log",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"logs": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=audit-logs.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "created_at",
+            "event_type",
+            "outcome",
+            "actor_email",
+            "actor_ip",
+            "resource_type",
+            "resource_id",
+        ]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("created_at")),
+                _safe_csv_cell(item.get("event_type")),
+                _safe_csv_cell(item.get("outcome")),
+                _safe_csv_cell(item.get("actor_email")),
+                _safe_csv_cell(item.get("actor_ip")),
+                _safe_csv_cell(item.get("resource_type")),
+                _safe_csv_cell(item.get("resource_id")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=audit-logs.csv"},
     )
