@@ -1,6 +1,10 @@
 """Evidence-Grounded AI Security Assistant REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -119,17 +123,16 @@ def create_session():
     )
 
 
-@ai_bp.get("/sessions/<int:session_id>")
-@require_permissions("ai:read")
-def get_session(session_id: int):
-    """Retrieve messages and evidence citations for a user-owned AI session."""
-    session = db.session.get(AISession, session_id)
-    if not session:
-        return error_response("NOT_FOUND", "AI session not found", 404)
-    if session.user_id != g.current_user.id:
-        return error_response("FORBIDDEN", "Not authorized to access this AI session", 403)
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
-    messages = AIMessage.query.filter_by(session_id=session.id).order_by(AIMessage.id.asc()).all()
+
+def _serialize_session_messages(session_id: int) -> list[dict]:
+    messages = AIMessage.query.filter_by(session_id=session_id).order_by(AIMessage.id.asc()).all()
     serialized = []
     for m in messages:
         evs = AIResponseEvidence.query.filter_by(message_id=m.id).all()
@@ -153,9 +156,82 @@ def get_session(session_id: int):
                 "created_at": m.created_at.isoformat() if m.created_at else None,
             }
         )
+    return serialized
+
+
+@ai_bp.get("/sessions/<int:session_id>")
+@require_permissions("ai:read")
+def get_session(session_id: int):
+    """Retrieve messages and evidence citations for a user-owned AI session."""
+    session = db.session.get(AISession, session_id)
+    if not session:
+        return error_response("NOT_FOUND", "AI session not found", 404)
+    if session.user_id != g.current_user.id:
+        return error_response("FORBIDDEN", "Not authorized to access this AI session", 403)
+
+    serialized = _serialize_session_messages(session.id)
     return success_response(
         data={"session": {"id": session.id, "title": session.title}, "messages": serialized},
         status_code=200,
+    )
+
+
+@ai_bp.get("/sessions/<int:session_id>/export")
+@require_permissions("ai:read")
+def export_session(session_id: int):
+    """Export an analyst-owned AI assistant session transcript as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    session = db.session.get(AISession, session_id)
+    if not session:
+        return error_response("NOT_FOUND", "AI session not found", 404)
+    if session.user_id != g.current_user.id:
+        return error_response("FORBIDDEN", "Not authorized to access this AI session", 403)
+
+    serialized = _serialize_session_messages(session.id)
+    record_audit_event(
+        event_type="ai.session.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="ai_session",
+        resource_id=session.id,
+        details={"format": export_format, "message_count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps(
+                {
+                    "session": {"id": session.id, "title": session.title},
+                    "messages": serialized,
+                    "count": len(serialized),
+                },
+                indent=2,
+            ),
+            mimetype="application/json",
+            headers={"Content-Disposition": f"attachment; filename=ai-session-{session.id}.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "role", "provider_name", "content", "created_at"])
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("role")),
+                _safe_csv_cell(item.get("provider_name")),
+                _safe_csv_cell(item.get("content")),
+                _safe_csv_cell(item.get("created_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=ai-session-{session.id}.csv"},
     )
 
 
