@@ -1,6 +1,10 @@
 """Authorized Log Source CRUD REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -19,23 +23,87 @@ from app.utils.responses import error_response, success_response
 sources_bp = Blueprint("sources", __name__, url_prefix="/sources")
 
 
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+def _build_accessible_sources_query():
+    """Build RBAC-scoped LogSource query."""
+    query = LogSource.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        query = query.filter(LogSource.id.in_(accessible_ids))
+    return query.order_by(LogSource.id.desc())
+
+
 @sources_bp.get("")
 @require_permissions("sources:read")
 def list_sources():
     """List authorized log sources visible to the current user."""
     page = max(1, request.args.get("page", 1, type=int))
     per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
-    query = LogSource.query
-    accessible_ids = get_accessible_source_ids(g.current_user)
-    if accessible_ids is not None:
-        query = query.filter(LogSource.id.in_(accessible_ids))
-    pagination = query.order_by(LogSource.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
+    query = _build_accessible_sources_query()
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
         data={"sources": [serialize_log_source(s) for s in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@sources_bp.get("/export")
+@require_permissions("sources:read")
+def export_sources():
+    """Export authorized log sources (secrets redacted) as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    sources = _build_accessible_sources_query().limit(limit).all()
+    serialized = [serialize_log_source(s) for s in sources]
+
+    record_audit_event(
+        event_type="sources.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="log_source",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"sources": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=log-sources.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "name", "source_type", "parser_type", "is_active", "health_status", "last_seen_at"]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("name")),
+                _safe_csv_cell(item.get("source_type")),
+                _safe_csv_cell(item.get("parser_type")),
+                _safe_csv_cell(item.get("is_active")),
+                _safe_csv_cell(item.get("health_status")),
+                _safe_csv_cell(item.get("last_seen_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=log-sources.csv"},
     )
 
 
