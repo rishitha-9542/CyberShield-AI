@@ -162,6 +162,45 @@ def export_incidents():
     )
 
 
+@incidents_bp.get("/summary")
+@require_permissions("incidents:read")
+def incidents_summary():
+    """Return RBAC-scoped incident response metrics and status/severity breakdowns."""
+    incidents = _build_filtered_incidents_query().all()
+
+    by_status: dict[str, int] = {}
+    by_severity: dict[str, int] = {}
+    by_priority: dict[str, int] = {}
+    open_incidents = 0
+    unassigned_open_incidents = 0
+
+    for inc in incidents:
+        status_key = (inc.status or "unknown").lower()
+        severity_key = (inc.severity or "unknown").lower()
+        priority_key = (inc.priority or "unknown").lower()
+
+        by_status[status_key] = by_status.get(status_key, 0) + 1
+        by_severity[severity_key] = by_severity.get(severity_key, 0) + 1
+        by_priority[priority_key] = by_priority.get(priority_key, 0) + 1
+
+        if status_key not in {"resolved", "closed"}:
+            open_incidents += 1
+            if inc.assigned_to is None:
+                unassigned_open_incidents += 1
+
+    return success_response(
+        data={
+            "total_incidents": len(incidents),
+            "open_incidents": open_incidents,
+            "unassigned_open_incidents": unassigned_open_incidents,
+            "by_status": by_status,
+            "by_severity": by_severity,
+            "by_priority": by_priority,
+        },
+        status_code=200,
+    )
+
+
 @incidents_bp.post("")
 @require_permissions("incidents:write")
 def create_incident_endpoint():
