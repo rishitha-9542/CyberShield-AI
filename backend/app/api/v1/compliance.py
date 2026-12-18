@@ -203,3 +203,52 @@ def create_gap_endpoint(control_id: int):
 def list_gaps_endpoint():
     gaps = ComplianceGap.query.order_by(ComplianceGap.id.desc()).limit(100).all()
     return success_response({"items": [serialize_gap(gp) for gp in gaps]})
+
+
+@compliance_bp.route("/gaps/export", methods=["GET"])
+@require_permissions("compliance:read")
+def export_gaps_endpoint():
+    """Export compliance gaps as formula-safe CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    gaps = ComplianceGap.query.order_by(ComplianceGap.id.desc()).limit(limit).all()
+    serialized = [serialize_gap(gp) for gp in gaps]
+
+    record_audit_event(
+        event_type="compliance.gaps.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="compliance_gap",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"items": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=compliance-gaps.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "control_id", "title", "severity", "status", "due_date"])
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("control_id")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("severity")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("due_date")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=compliance-gaps.csv"},
+    )
