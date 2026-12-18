@@ -203,3 +203,51 @@ def create_gap_endpoint(control_id: int):
 def list_gaps_endpoint():
     gaps = ComplianceGap.query.order_by(ComplianceGap.id.desc()).limit(100).all()
     return success_response({"items": [serialize_gap(gp) for gp in gaps]})
+
+
+@compliance_bp.route("/assessments/summary", methods=["GET"])
+@require_permissions("compliance:read")
+def compliance_assessments_summary_endpoint():
+    """Return compliance assessment and gap posture summary, optionally filtered by framework."""
+    framework_id = request.args.get("framework_id", type=int)
+
+    assessment_query = ComplianceAssessment.query
+    gap_query = ComplianceGap.query
+    if framework_id is not None:
+        assessment_query = assessment_query.filter(
+            ComplianceAssessment.framework_id == framework_id
+        )
+        gap_query = gap_query.filter(ComplianceGap.framework_id == framework_id)
+
+    assessments = assessment_query.all()
+    gaps = gap_query.all()
+
+    by_status: dict[str, int] = {}
+    by_verification_type: dict[str, int] = {}
+    for item in assessments:
+        st = (item.status or "unknown").lower()
+        vt = (item.verification_type or "unknown").lower()
+        by_status[st] = by_status.get(st, 0) + 1
+        by_verification_type[vt] = by_verification_type.get(vt, 0) + 1
+
+    open_gaps = 0
+    open_gaps_by_severity: dict[str, int] = {}
+    for gp in gaps:
+        st = (gp.status or "unknown").lower()
+        if st not in {"closed", "resolved", "remediated"}:
+            open_gaps += 1
+            sev = (gp.severity or "unknown").lower()
+            open_gaps_by_severity[sev] = open_gaps_by_severity.get(sev, 0) + 1
+
+    return success_response(
+        data={
+            "framework_id": framework_id,
+            "total_assessments": len(assessments),
+            "assessments_by_status": by_status,
+            "assessments_by_verification_type": by_verification_type,
+            "total_gaps": len(gaps),
+            "open_gaps": open_gaps,
+            "open_gaps_by_severity": open_gaps_by_severity,
+        },
+        status_code=200,
+    )
