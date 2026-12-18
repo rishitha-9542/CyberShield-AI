@@ -1,10 +1,15 @@
 """REST API endpoints for enterprise integrations, signed webhooks, and enterprise dashboard."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 
 from app.extensions import db
 from app.models.background import BackgroundTaskRun
 from app.models.integration import WebhookSubscription
+from app.services.audit_service import record_audit_event
 from app.services.integration_service import (
     create_integration,
     create_webhook_subscription,
@@ -36,6 +41,73 @@ def enterprise_dashboard_endpoint():
 @require_permissions("integrations:read")
 def list_integrations_endpoint():
     return success_response({"items": list_integrations(g.current_user)})
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@integrations_bp.route("/integrations/export", methods=["GET"])
+@require_permissions("integrations:read")
+def export_integrations_endpoint():
+    """Export authorized enterprise integrations (secrets redacted) as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    items = list_integrations(g.current_user)
+    record_audit_event(
+        event_type="integrations.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="integration_config",
+        details={"format": export_format, "count": len(items)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"items": items, "count": len(items)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=integrations.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "name",
+            "integration_type",
+            "endpoint_url",
+            "is_active",
+            "health_status",
+            "retry_count",
+            "last_synced_at",
+        ]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("name")),
+                _safe_csv_cell(item.get("integration_type")),
+                _safe_csv_cell(item.get("endpoint_url")),
+                _safe_csv_cell(item.get("is_active")),
+                _safe_csv_cell(item.get("health_status")),
+                _safe_csv_cell(item.get("retry_count")),
+                _safe_csv_cell(item.get("last_synced_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=integrations.csv"},
+    )
 
 
 @integrations_bp.route("/integrations", methods=["POST"])
