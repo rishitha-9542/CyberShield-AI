@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   createRuleApi,
   deleteRuleApi,
+  exportRulesApi,
   fetchMitreCoverageApi,
   fetchRules,
   simulateRuleApi,
@@ -125,13 +126,46 @@ export const DetectionRulesPage: React.FC = () => {
     await loadRules();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportRulesApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `detection-rules.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export detection rules as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h2 className="text-2xl font-semibold text-white">Detection Rules Management</h2>
-        <p className="text-sm text-slate-400">
-          Configure deterministic match, threshold, and multi-event correlation rules.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">Detection Rules Management</h2>
+          <p className="text-sm text-slate-400">
+            Configure deterministic match, threshold, and multi-event correlation rules.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </header>
 
       {error && (
