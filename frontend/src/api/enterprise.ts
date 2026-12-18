@@ -137,6 +137,17 @@ export async function exportAssetRiskApi(params: {
   return res.data as Blob;
 }
 
+export async function exportComplianceControlsApi(
+  frameworkId: number,
+  format: "csv" | "json"
+): Promise<Blob> {
+  const res = await apiClient.get(`/compliance/frameworks/${frameworkId}/export`, {
+    params: { format },
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function verifyRemediationTask(taskId: number, verification_evidence: string) {
   const res = await apiClient.post(`/remediation/tasks/${taskId}/verify`, {
     verification_evidence,
