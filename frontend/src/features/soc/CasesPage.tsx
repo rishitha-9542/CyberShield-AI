@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { createCaseApi, fetchCases, updateCaseStatusApi } from "../../api/soc";
+import { createCaseApi, exportCasesApi, fetchCases, updateCaseStatusApi } from "../../api/soc";
 import { useAuth } from "../../context/AuthContext";
 import type { SecurityCaseItem } from "../../types/soc";
 
@@ -54,13 +54,46 @@ export const CasesPage: React.FC = () => {
     await load();
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportCasesApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `security-cases.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export security cases as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h2 className="text-2xl font-semibold text-white">Case Management</h2>
-        <p className="text-sm text-slate-400">
-          Coordinate multi-incident investigations, collaborators, and SLA deadlines.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">Case Management</h2>
+          <p className="text-sm text-slate-400">
+            Coordinate multi-incident investigations, collaborators, and SLA deadlines.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </header>
 
       {error && (
