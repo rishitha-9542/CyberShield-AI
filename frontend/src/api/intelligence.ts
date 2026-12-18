@@ -138,3 +138,14 @@ export async function exportThreatIocsApi(params: {
   });
   return res.data as Blob;
 }
+
+export async function exportMlAnomaliesApi(params: {
+  format: "csv" | "json";
+  only_anomalies?: boolean;
+}): Promise<Blob> {
+  const res = await apiClient.get("/ml/anomalies/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}

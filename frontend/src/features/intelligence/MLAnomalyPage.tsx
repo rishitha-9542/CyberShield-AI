@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  exportMlAnomaliesApi,
   fetchAnomalies,
   fetchMLModels,
   inferMLModelApi,
@@ -60,6 +61,21 @@ export const MLAnomalyPage: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportMlAnomaliesApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `ml-anomalies.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export ML anomalies as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap justify-between items-center gap-4">
@@ -69,22 +85,38 @@ export const MLAnomalyPage: React.FC = () => {
             Scikit-learn IsolationForest scoring with explainable feature deviations.
           </p>
         </div>
-        {canWrite && (
-          <div className="flex gap-2">
-            <button
-              onClick={handleTrain}
-              className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
-            >
-              Train Model
-            </button>
-            <button
-              onClick={handleInfer}
-              className="rounded-lg border border-soc-border px-3 py-2 text-xs text-white hover:bg-slate-800"
-            >
-              Run Inference
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+          {canWrite && (
+            <>
+              <button
+                onClick={handleTrain}
+                className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
+              >
+                Train Model
+              </button>
+              <button
+                onClick={handleInfer}
+                className="rounded-lg border border-soc-border px-3 py-2 text-xs text-white hover:bg-slate-800"
+              >
+                Run Inference
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
       {error && <p className="text-sm text-red-300">{error}</p>}
