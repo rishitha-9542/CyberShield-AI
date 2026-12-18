@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   addIncidentNoteApi,
   createIncidentApi,
+  exportIncidentsApi,
   fetchIncidents,
   updateIncidentStatusApi,
 } from "../../api/soc";
@@ -81,13 +82,46 @@ export const IncidentsPage: React.FC = () => {
     setNoteInput("");
   };
 
+  const handleExport = async (format: "csv" | "json") => {
+    setError(null);
+    try {
+      const blob = await exportIncidentsApi({ format });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `security-incidents.${format}`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(`Failed to export incidents as ${format.toUpperCase()}.`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h2 className="text-2xl font-semibold text-white">Security Incident Management</h2>
-        <p className="text-sm text-slate-400">
-          Track incident lifecycle from triage through containment, recovery, and closure.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-white">Security Incident Management</h2>
+          <p className="text-sm text-slate-400">
+            Track incident lifecycle from triage through containment, recovery, and closure.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("csv")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+          >
+            Export JSON
+          </button>
+        </div>
       </header>
 
       {error && (
