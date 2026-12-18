@@ -1,6 +1,10 @@
 """SLA policy and elapsed-time tracking REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -120,6 +124,14 @@ def update_policy(policy_id: int):
     return success_response(data={"policy": _serialize_policy(policy)}, status_code=200)
 
 
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
 @sla_bp.get("/tracking")
 @require_permissions("sla:read")
 def list_sla_tracking():
@@ -127,6 +139,68 @@ def list_sla_tracking():
     rows = SlaTracking.query.order_by(SlaTracking.id.desc()).limit(100).all()
     items = [serialize_sla_tracking(evaluate_sla_breach(r)) for r in rows]
     return success_response(data={"tracking": items}, status_code=200)
+
+
+@sla_bp.get("/tracking/export")
+@require_permissions("sla:read")
+def export_sla_tracking():
+    """Export SLA tracking records as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    rows = SlaTracking.query.order_by(SlaTracking.id.desc()).limit(limit).all()
+    items = [serialize_sla_tracking(evaluate_sla_breach(r)) for r in rows]
+
+    record_audit_event(
+        event_type="sla.tracking.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="sla_tracking",
+        details={"format": export_format, "count": len(items)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"tracking": items, "count": len(items)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=sla-tracking.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "entity_type",
+            "entity_id",
+            "priority",
+            "response_due_at",
+            "resolution_due_at",
+            "is_response_breached",
+            "is_resolution_breached",
+        ]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("entity_type")),
+                _safe_csv_cell(item.get("entity_id")),
+                _safe_csv_cell(item.get("priority")),
+                _safe_csv_cell(item.get("response_due_at")),
+                _safe_csv_cell(item.get("resolution_due_at")),
+                _safe_csv_cell(item.get("is_response_breached")),
+                _safe_csv_cell(item.get("is_resolution_breached")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=sla-tracking.csv"},
+    )
 
 
 @sla_bp.get("/overview")
