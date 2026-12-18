@@ -205,6 +205,16 @@ export async function fetchIntegrations() {
   return res.data.data;
 }
 
+export async function exportIntegrationsApi(params: {
+  format: "csv" | "json";
+}): Promise<Blob> {
+  const res = await apiClient.get("/integrations/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
+
 export async function createIntegration(payload: Record<string, any>) {
   const res = await apiClient.post("/integrations", payload);
   return res.data.data;
