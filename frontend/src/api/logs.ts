@@ -122,3 +122,13 @@ export async function exportLogSourcesApi(params: {
   });
   return res.data as Blob;
 }
+
+export async function exportBatchesApi(params: {
+  format: "csv" | "json";
+}): Promise<Blob> {
+  const res = await apiClient.get("/logs/batches/export", {
+    params,
+    responseType: "blob",
+  });
+  return res.data as Blob;
+}
