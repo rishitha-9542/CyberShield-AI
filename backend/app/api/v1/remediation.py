@@ -45,6 +45,45 @@ def list_tasks_endpoint():
         return error_response(str(exc), "VALIDATION_ERROR", 400)
 
 
+@remediation_bp.route("/remediation/summary", methods=["GET"])
+@require_permissions("remediation:read")
+def remediation_summary_endpoint():
+    """Return RBAC-scoped remediation task posture, overdue, and breakdown metrics."""
+    result = list_remediation_tasks(g.current_user, {"page": 1, "per_page": 1000})
+    items = result.get("items", [])
+
+    by_status: dict[str, int] = {}
+    by_priority: dict[str, int] = {}
+    open_tasks = 0
+    overdue_tasks = 0
+    unassigned_open_tasks = 0
+
+    for item in items:
+        st = (item.get("status") or "unknown").lower()
+        pri = (item.get("priority") or "unknown").lower()
+        by_status[st] = by_status.get(st, 0) + 1
+        by_priority[pri] = by_priority.get(pri, 0) + 1
+
+        if st not in {"verified", "closed", "resolved", "completed"}:
+            open_tasks += 1
+            if item.get("owner_id") is None:
+                unassigned_open_tasks += 1
+            if item.get("is_overdue"):
+                overdue_tasks += 1
+
+    return success_response(
+        {
+            "total_tasks": result.get("total", len(items)),
+            "open_tasks": open_tasks,
+            "overdue_tasks": overdue_tasks,
+            "unassigned_open_tasks": unassigned_open_tasks,
+            "by_status": by_status,
+            "by_priority": by_priority,
+        },
+        status_code=200,
+    )
+
+
 def _safe_csv_cell(value: object) -> str:
     """Neutralize spreadsheet formula prefixes in exported CSV cells."""
     text = "" if value is None else str(value)
