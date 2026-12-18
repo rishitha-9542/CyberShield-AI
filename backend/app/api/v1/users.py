@@ -1,6 +1,10 @@
 """User profile and administration REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -76,6 +80,64 @@ def list_users():
         data={"users": [serialize_user(u) for u in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@users_bp.get("/export")
+@require_permissions("users:read")
+def export_users():
+    """Export user directory (without secrets) as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    users = User.query.order_by(User.id.asc()).limit(limit).all()
+    serialized = [serialize_user(u) for u in users]
+
+    record_audit_event(
+        event_type="users.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="user",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"users": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=users.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "email", "username", "full_name", "is_active", "mfa_enabled", "roles"])
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("email")),
+                _safe_csv_cell(item.get("username")),
+                _safe_csv_cell(item.get("full_name")),
+                _safe_csv_cell(item.get("is_active")),
+                _safe_csv_cell(item.get("mfa_enabled")),
+                _safe_csv_cell(",".join(item.get("roles") or [])),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=users.csv"},
     )
 
 
