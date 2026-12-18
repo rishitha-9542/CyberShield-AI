@@ -1,6 +1,10 @@
 """Threat Intelligence feeds, IOC management, and matching REST API endpoints."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -127,26 +131,89 @@ def sync_feed_endpoint(feed_id: int):
     return success_response(data={"sync": res, "feed": serialize_feed(feed)}, status_code=200)
 
 
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+def _build_filtered_iocs_query():
+    """Build filter-applied ThreatIndicator query."""
+    query = ThreatIndicator.query
+    if ioc_type := request.args.get("ioc_type", type=str):
+        query = query.filter(ThreatIndicator.ioc_type == ioc_type.lower())
+    if search_q := request.args.get("q", type=str):
+        query = query.filter(ThreatIndicator.value.ilike(f"%{search_q.strip()}%"))
+    return query.order_by(ThreatIndicator.id.desc())
+
+
 @ti_bp.get("/iocs")
 @require_permissions("ti:read")
 def list_iocs():
     """List and search Indicators of Compromise."""
     page = max(1, request.args.get("page", 1, type=int))
     per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    query = _build_filtered_iocs_query()
 
-    query = ThreatIndicator.query
-    if ioc_type := request.args.get("ioc_type", type=str):
-        query = query.filter(ThreatIndicator.ioc_type == ioc_type.lower())
-    if search_q := request.args.get("q", type=str):
-        query = query.filter(ThreatIndicator.value.ilike(f"%{search_q.strip()}%"))
-
-    pagination = query.order_by(ThreatIndicator.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
         data={"iocs": [_serialize_ioc(i) for i in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@ti_bp.get("/iocs/export")
+@require_permissions("ti:read")
+def export_iocs():
+    """Export Indicators of Compromise as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    iocs = _build_filtered_iocs_query().limit(limit).all()
+    serialized = [_serialize_ioc(i) for i in iocs]
+
+    record_audit_event(
+        event_type="threat_intel.iocs.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="threat_indicator",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"iocs": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=threat-iocs.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["id", "ioc_type", "value", "confidence", "severity", "source_name", "is_active"]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("ioc_type")),
+                _safe_csv_cell(item.get("value")),
+                _safe_csv_cell(item.get("confidence")),
+                _safe_csv_cell(item.get("severity")),
+                _safe_csv_cell(item.get("source_name")),
+                _safe_csv_cell(item.get("is_active")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=threat-iocs.csv"},
     )
 
 
