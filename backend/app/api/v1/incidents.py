@@ -1,7 +1,10 @@
 """Security Incident management REST API endpoints."""
 
+import csv
 from datetime import datetime, timezone
-from flask import Blueprint, g, request
+import io
+import json
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -45,13 +48,16 @@ def soc_overview():
     return success_response(data=get_soc_operations_overview(g.current_user), status_code=200)
 
 
-@incidents_bp.get("")
-@require_permissions("incidents:read")
-def list_incidents():
-    """List security incidents with filtering, search, and pagination."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
+
+def _build_filtered_incidents_query():
+    """Build RBAC-scoped and filter-applied SecurityIncident query."""
     query = SecurityIncident.query
     accessible_sources = get_accessible_source_ids(g.current_user)
     if accessible_sources is not None:
@@ -73,14 +79,86 @@ def list_incidents():
         query = query.filter(
             (SecurityIncident.title.ilike(pattern)) | (SecurityIncident.incident_ref.ilike(pattern))
         )
+    return query.order_by(SecurityIncident.id.desc())
 
-    pagination = query.order_by(SecurityIncident.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
+
+@incidents_bp.get("")
+@require_permissions("incidents:read")
+def list_incidents():
+    """List security incidents with filtering, search, and pagination."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    query = _build_filtered_incidents_query()
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
         data={"incidents": [serialize_incident(i) for i in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@incidents_bp.get("/export")
+@require_permissions("incidents:read")
+def export_incidents():
+    """Export RBAC-scoped filtered security incidents as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    incidents = _build_filtered_incidents_query().limit(limit).all()
+    serialized = [serialize_incident(i) for i in incidents]
+
+    record_audit_event(
+        event_type="incidents.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="security_incident",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"incidents": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=security-incidents.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "incident_ref",
+            "title",
+            "category",
+            "severity",
+            "priority",
+            "status",
+            "assigned_to",
+            "created_at",
+        ]
+    )
+    for inc in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(inc.get("id")),
+                _safe_csv_cell(inc.get("incident_ref")),
+                _safe_csv_cell(inc.get("title")),
+                _safe_csv_cell(inc.get("category")),
+                _safe_csv_cell(inc.get("severity")),
+                _safe_csv_cell(inc.get("priority")),
+                _safe_csv_cell(inc.get("status")),
+                _safe_csv_cell(inc.get("assigned_to")),
+                _safe_csv_cell(inc.get("created_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=security-incidents.csv"},
     )
 
 
