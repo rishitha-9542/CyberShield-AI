@@ -1,8 +1,13 @@
 """REST API endpoints for defensive incident response playbooks and checklists."""
 
-from flask import Blueprint, g, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, g, request
 
 from app.models.playbook import IncidentPlaybookRun, ResponsePlaybook
+from app.services.audit_service import record_audit_event
 from app.services.playbook_service import (
     attach_playbook_to_incident,
     create_playbook,
@@ -25,6 +30,64 @@ def list_playbooks_endpoint():
     if not playbooks:
         playbooks = seed_default_playbooks()
     return success_response({"items": [serialize_playbook(p) for p in playbooks]})
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@playbooks_bp.get("/export")
+@require_permissions("incidents:read")
+def export_playbooks_endpoint():
+    """Export active defensive response playbooks as formula-safe CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    playbooks = ResponsePlaybook.query.filter_by(is_active=True).all()
+    if not playbooks:
+        playbooks = seed_default_playbooks()
+    serialized = [serialize_playbook(p) for p in playbooks]
+
+    record_audit_event(
+        event_type="playbooks.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="response_playbook",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"items": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=response-playbooks.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "code", "title", "category", "severity_scope", "step_count"])
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("code")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("category")),
+                _safe_csv_cell(item.get("severity_scope")),
+                _safe_csv_cell(len(item.get("steps_json") or [])),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=response-playbooks.csv"},
+    )
 
 
 @playbooks_bp.post("")
