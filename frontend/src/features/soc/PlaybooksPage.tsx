@@ -28,6 +28,8 @@ export const PlaybooksPage: React.FC = () => {
   const [description, setDescription] = useState("");
   const [stepTitle, setStepTitle] = useState("");
   const [stepGuidance, setStepGuidance] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const loadPlaybooks = useCallback(async () => {
@@ -239,34 +241,70 @@ export const PlaybooksPage: React.FC = () => {
       {loading ? (
         <div className="p-8 text-center text-slate-400 text-sm">Loading playbooks...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {playbooks.map((pb) => (
-            <div
-              key={pb.id}
-              className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 space-y-3"
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search playbooks by code or title..."
+              aria-label="Search playbooks"
+              className="flex-1 min-w-[220px] px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+            />
+            <select
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value)}
+              aria-label="Filter playbook severity"
+              className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="text-xs font-mono text-soc-accent">{pb.code}</span>
-                  <h3 className="text-base font-semibold text-white mt-0.5">{pb.title}</h3>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-xs uppercase font-semibold bg-slate-800 text-slate-200">
-                  {pb.severity_scope}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">{pb.description}</p>
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                {(pb.steps_json || []).map((step) => (
-                  <div key={step.step_number} className="text-xs text-slate-300">
-                    <span className="font-semibold text-white">
-                      {step.step_number}. {step.title}
+              <option value="">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {playbooks
+              .filter((pb) => {
+                const q = searchQuery.trim().toLowerCase();
+                const matchesQuery =
+                  !q ||
+                  pb.code.toLowerCase().includes(q) ||
+                  pb.title.toLowerCase().includes(q) ||
+                  pb.category.toLowerCase().includes(q);
+                const matchesSeverity =
+                  !severityFilter || pb.severity_scope.toLowerCase() === severityFilter;
+                return matchesQuery && matchesSeverity;
+              })
+              .map((pb) => (
+                <div
+                  key={pb.id}
+                  className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-mono text-soc-accent">{pb.code}</span>
+                      <h3 className="text-base font-semibold text-white mt-0.5">{pb.title}</h3>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-xs uppercase font-semibold bg-slate-800 text-slate-200">
+                      {pb.severity_scope}
                     </span>
-                    <p className="text-slate-400 ml-4">{step.guidance}</p>
                   </div>
-                ))}
-              </div>
-            </div>
-          ))}
+                  <p className="text-xs text-slate-400">{pb.description}</p>
+                  <div className="space-y-2 pt-2 border-t border-slate-800">
+                    {(pb.steps_json || []).map((step) => (
+                      <div key={step.step_number} className="text-xs text-slate-300">
+                        <span className="font-semibold text-white">
+                          {step.step_number}. {step.title}
+                        </span>
+                        <p className="text-slate-400 ml-4">{step.guidance}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
         </div>
       )}
 
