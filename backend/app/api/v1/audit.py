@@ -1,11 +1,14 @@
 """Security audit log query endpoint."""
 
 import csv
+from datetime import datetime, timedelta, timezone
 import io
 import json
 
 from flask import Blueprint, Response, g, request
+from sqlalchemy import func
 
+from app.extensions import db
 from app.models.audit import AuditLog
 from app.services.audit_service import record_audit_event
 from app.utils.auth_decorators import require_permissions
@@ -35,6 +38,59 @@ def _serialize_audit(entry: AuditLog) -> dict:
         "details": entry.details_json or {},
         "created_at": entry.created_at.isoformat() if entry.created_at else None,
     }
+
+
+@audit_bp.get("/summary")
+@require_permissions("audit:read")
+def audit_summary():
+    """Return aggregated security audit analytics over a configurable lookback window."""
+    hours = request.args.get("hours", 24, type=int)
+    if hours is None or hours < 1 or hours > 720:
+        return error_response("VALIDATION_ERROR", "hours must be between 1 and 720", 400)
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    base_query = AuditLog.query.filter(AuditLog.created_at >= cutoff)
+    total_events = base_query.count()
+
+    outcome_rows = (
+        db.session.query(AuditLog.outcome, func.count(AuditLog.id))
+        .filter(AuditLog.created_at >= cutoff)
+        .group_by(AuditLog.outcome)
+        .all()
+    )
+    by_outcome = {outcome or "unknown": count for outcome, count in outcome_rows}
+
+    top_event_rows = (
+        db.session.query(AuditLog.event_type, func.count(AuditLog.id).label("cnt"))
+        .filter(AuditLog.created_at >= cutoff)
+        .group_by(AuditLog.event_type)
+        .order_by(func.count(AuditLog.id).desc())
+        .limit(10)
+        .all()
+    )
+    top_events = [{"event_type": ev, "count": cnt} for ev, cnt in top_event_rows]
+
+    top_actor_rows = (
+        db.session.query(AuditLog.actor_email, func.count(AuditLog.id).label("cnt"))
+        .filter(AuditLog.created_at >= cutoff, AuditLog.actor_email.isnot(None))
+        .group_by(AuditLog.actor_email)
+        .order_by(func.count(AuditLog.id).desc())
+        .limit(10)
+        .all()
+    )
+    top_actors = [{"actor_email": email, "count": cnt} for email, cnt in top_actor_rows]
+
+    return success_response(
+        data={
+            "window_hours": hours,
+            "total_events": total_events,
+            "failure_events": by_outcome.get("failure", 0) + by_outcome.get("denied", 0),
+            "by_outcome": by_outcome,
+            "top_event_types": top_events,
+            "top_actors": top_actors,
+        },
+        status_code=200,
+    )
 
 
 @audit_bp.get("/logs")
