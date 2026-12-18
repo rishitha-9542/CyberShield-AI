@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   addAlertNoteApi,
+  bulkUpdateAlertStatusApi,
   fetchAlertDetail,
   fetchAlerts,
   updateAlertStatusApi,
@@ -24,6 +25,8 @@ export const AlertsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState("");
   const [severityFilter, setSeverityFilter] = useState("");
   const [noteInput, setNoteInput] = useState("");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkStatus, setBulkStatus] = useState<AlertStatus>("acknowledged");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,6 +71,23 @@ export const AlertsPage: React.FC = () => {
     await addAlertNoteApi(selected.id, noteInput);
     setNoteInput("");
     await openDetail(selected.id);
+  };
+
+  const toggleSelectAlert = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkTriage = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      await bulkUpdateAlertStatusApi(selectedIds, bulkStatus);
+      setSelectedIds([]);
+      await loadAlerts();
+    } catch {
+      setError("Failed to apply bulk alert status transition.");
+    }
   };
 
   return (
@@ -126,6 +146,32 @@ export const AlertsPage: React.FC = () => {
         </div>
       )}
 
+      {canTriage && selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-soc-accent/40 bg-soc-panel p-3 text-xs">
+          <span className="font-semibold text-white">
+            {selectedIds.length} alert(s) selected
+          </span>
+          <select
+            value={bulkStatus}
+            onChange={(e) => setBulkStatus(e.target.value as AlertStatus)}
+            aria-label="Bulk Alert Status"
+            className="rounded-lg border border-soc-border bg-soc-bg px-3 py-1.5 text-white"
+          >
+            <option value="acknowledged">Acknowledged</option>
+            <option value="investigating">Investigating</option>
+            <option value="resolved">Resolved</option>
+            <option value="false_positive">False Positive</option>
+          </select>
+          <button
+            type="button"
+            onClick={handleBulkTriage}
+            className="rounded-lg bg-soc-accent px-3 py-1.5 font-semibold text-slate-950"
+          >
+            Apply Bulk Triage
+          </button>
+        </div>
+      )}
+
       <div className="rounded-xl border border-soc-border bg-soc-panel p-5">
         {loading ? (
           <p className="text-sm text-slate-400">Loading alerts...</p>
@@ -135,6 +181,7 @@ export const AlertsPage: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-soc-border text-xs uppercase text-slate-400">
               <tr>
+                {canTriage && <th className="py-2 pr-3">Select</th>}
                 <th className="py-2 pr-4">Severity</th>
                 <th className="py-2 pr-4">Title</th>
                 <th className="py-2 pr-4">Status</th>
@@ -150,6 +197,16 @@ export const AlertsPage: React.FC = () => {
                   onClick={() => openDetail(a.id)}
                   className="cursor-pointer hover:bg-slate-800/60"
                 >
+                  {canTriage && (
+                    <td className="py-2 pr-3" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select alert ${a.id}`}
+                        checked={selectedIds.includes(a.id)}
+                        onChange={() => toggleSelectAlert(a.id)}
+                      />
+                    </td>
+                  )}
                   <td className="py-2 pr-4 uppercase text-xs font-bold text-soc-high">
                     {a.severity}
                   </td>
