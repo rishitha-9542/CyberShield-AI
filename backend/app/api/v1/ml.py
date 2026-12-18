@@ -307,3 +307,41 @@ def anomaly_trends():
         },
         status_code=200,
     )
+
+
+@ml_bp.get("/summary")
+@require_permissions("ml:read")
+def ml_summary():
+    """Return ML model registry, training run, and RBAC-scoped anomaly summary."""
+    models = MLModel.query.all()
+    active_models = sum(1 for m in models if m.active_version_id is not None)
+    total_versions = MLModelVersion.query.count()
+
+    runs = ModelTrainingRun.query.all()
+    runs_by_status: dict[str, int] = {}
+    for run in runs:
+        st = (run.status or "unknown").lower()
+        runs_by_status[st] = runs_by_status.get(st, 0) + 1
+
+    result_query = AnomalyDetectionResult.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        result_query = result_query.filter(AnomalyDetectionResult.source_id.in_(accessible_ids))
+
+    total_evaluated = result_query.count()
+    anomaly_count = result_query.filter(AnomalyDetectionResult.is_anomaly.is_(True)).count()
+    anomaly_rate = round((anomaly_count / total_evaluated) * 100, 2) if total_evaluated else 0.0
+
+    return success_response(
+        data={
+            "total_models": len(models),
+            "active_models": active_models,
+            "total_versions": total_versions,
+            "total_training_runs": len(runs),
+            "training_runs_by_status": runs_by_status,
+            "total_evaluated": total_evaluated,
+            "anomaly_count": anomaly_count,
+            "anomaly_rate_percent": anomaly_rate,
+        },
+        status_code=200,
+    )
