@@ -33,6 +33,7 @@ import { CasesPage } from "./features/soc/CasesPage";
 import { IncidentsPage } from "./features/soc/IncidentsPage";
 import { InvestigationsPage } from "./features/soc/InvestigationsPage";
 import { NotificationsPage } from "./features/soc/NotificationsPage";
+import { PlaybooksPage } from "./features/soc/PlaybooksPage";
 import { SlaMonitoringPage } from "./features/soc/SlaMonitoringPage";
 import { SocOperationsPage } from "./features/soc/SocOperationsPage";
 import { SocLayout } from "./layouts/SocLayout";
@@ -328,6 +329,16 @@ export const App: React.FC = () => {
           <ProtectedRoute requiredPermission="compliance:read">
             <SocLayout>
               <ComplianceAssessmentsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soc/playbooks"
+        element={
+          <ProtectedRoute requiredPermission="incidents:read">
+            <SocLayout>
+              <PlaybooksPage />
             </SocLayout>
           </ProtectedRoute>
         }
