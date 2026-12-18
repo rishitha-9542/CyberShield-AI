@@ -6,6 +6,7 @@ import json
 
 from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
+from sqlalchemy import func
 
 from app.extensions import db
 from app.models.logs import LogSource
@@ -341,3 +342,47 @@ def expire_iocs_endpoint():
     """Deactivate expired ThreatIndicators."""
     res = expire_stale_indicators(g.current_user)
     return success_response(data=res, status_code=200)
+
+
+@ti_bp.get("/summary")
+@require_permissions("ti:read")
+def threat_intel_summary_endpoint():
+    """Return Threat Intelligence IOC, feed, and RBAC-scoped match coverage summary."""
+    total_iocs = ThreatIndicator.query.count()
+    active_iocs = ThreatIndicator.query.filter(ThreatIndicator.is_active.is_(True)).count()
+
+    type_rows = (
+        db.session.query(ThreatIndicator.ioc_type, func.count(ThreatIndicator.id))
+        .filter(ThreatIndicator.is_active.is_(True))
+        .group_by(ThreatIndicator.ioc_type)
+        .all()
+    )
+    sev_rows = (
+        db.session.query(ThreatIndicator.severity, func.count(ThreatIndicator.id))
+        .filter(ThreatIndicator.is_active.is_(True))
+        .group_by(ThreatIndicator.severity)
+        .all()
+    )
+
+    total_feeds = ThreatIntelFeed.query.count()
+    active_feeds = ThreatIntelFeed.query.filter(ThreatIntelFeed.is_enabled.is_(True)).count()
+
+    match_query = ThreatIndicatorMatch.query
+    accessible_ids = get_accessible_source_ids(g.current_user)
+    if accessible_ids is not None:
+        match_query = match_query.filter(ThreatIndicatorMatch.source_id.in_(accessible_ids))
+    total_matches = match_query.count()
+
+    return success_response(
+        data={
+            "total_iocs": total_iocs,
+            "active_iocs": active_iocs,
+            "inactive_iocs": total_iocs - active_iocs,
+            "by_type": {t or "unknown": c for t, c in type_rows},
+            "by_severity": {s or "unknown": c for s, c in sev_rows},
+            "total_feeds": total_feeds,
+            "active_feeds": active_feeds,
+            "total_matches": total_matches,
+        },
+        status_code=200,
+    )
