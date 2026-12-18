@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import {
   createThreatIocApi,
+  expireStaleIocsApi,
   fetchThreatFeeds,
   fetchThreatIocs,
   fetchThreatMatches,
+  lookupThreatIocApi,
   runThreatMatchApi,
 } from "../../api/intelligence";
 import { useAuth } from "../../context/AuthContext";
@@ -18,6 +20,14 @@ export const ThreatIntelPage: React.FC = () => {
   const [matches, setMatches] = useState<ThreatMatchItem[]>([]);
   const [iocType, setIocType] = useState("ip");
   const [iocValue, setIocValue] = useState("");
+  const [lookupValue, setLookupValue] = useState("");
+  const [lookupResult, setLookupResult] = useState<{
+    query: string;
+    matched: boolean;
+    indicators: ThreatIocItem[];
+    recent_matches: ThreatMatchItem[];
+  } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +80,36 @@ export const ThreatIntelPage: React.FC = () => {
     await load();
   };
 
+  const handleExpireStale = async () => {
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const res = await expireStaleIocsApi();
+      if (res.success && res.data) {
+        setStatusMessage(`Expired ${res.data.expired_count} stale indicator(s).`);
+        await load();
+      }
+    } catch {
+      setError("Failed to run IOC expiration sweep.");
+    }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lookupValue.trim()) return;
+    setError(null);
+    try {
+      const res = await lookupThreatIocApi(lookupValue.trim());
+      if (res.success && res.data) {
+        setLookupResult(res.data);
+      } else {
+        setError(res.error?.message || "Lookup failed.");
+      }
+    } catch {
+      setError("Failed to look up observable.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap justify-between items-center gap-4">
@@ -80,16 +120,56 @@ export const ThreatIntelPage: React.FC = () => {
           </p>
         </div>
         {canWrite && (
-          <button
-            onClick={handleRunMatch}
-            className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
-          >
-            Match IOCs Against Events
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleExpireStale}
+              className="rounded-lg border border-soc-border bg-soc-panel px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white"
+            >
+              Expire Stale IOCs
+            </button>
+            <button
+              onClick={handleRunMatch}
+              className="rounded-lg bg-soc-accent px-3 py-2 text-xs font-semibold text-slate-950"
+            >
+              Match IOCs Against Events
+            </button>
+          </div>
         )}
       </header>
 
       {error && <p className="text-sm text-red-300">{error}</p>}
+      {statusMessage && <p className="text-sm text-emerald-300">{statusMessage}</p>}
+
+      <form
+        onSubmit={handleLookup}
+        className="rounded-xl border border-soc-border bg-soc-panel p-5 space-y-3"
+      >
+        <div className="flex flex-wrap gap-3 items-center">
+          <input
+            type="text"
+            placeholder="Lookup observable (IP, domain, URL, or file hash)"
+            value={lookupValue}
+            onChange={(e) => setLookupValue(e.target.value)}
+            className="flex-1 rounded-lg border border-soc-border bg-soc-bg px-3 py-2 text-sm text-white"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-white"
+          >
+            Lookup Observable
+          </button>
+        </div>
+        {lookupResult && (
+          <div className="text-xs text-slate-300 border-t border-soc-border/50 pt-3">
+            <span className="font-semibold text-white">Query:</span> {lookupResult.query} —{" "}
+            <span className={lookupResult.matched ? "text-red-300 font-semibold" : "text-emerald-300"}>
+              {lookupResult.matched
+                ? `${lookupResult.indicators.length} active IOC match(es), ${lookupResult.recent_matches.length} recent event(s)`
+                : "No active IOC match"}
+            </span>
+          </div>
+        )}
+      </form>
 
       {canWrite && (
         <form
