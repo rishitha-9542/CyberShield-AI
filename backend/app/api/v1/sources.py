@@ -1,6 +1,7 @@
 """Authorized Log Source CRUD REST API endpoints."""
 
 import csv
+from datetime import datetime, timedelta, timezone
 import io
 import json
 
@@ -51,6 +52,57 @@ def list_sources():
     return success_response(
         data={"sources": [serialize_log_source(s) for s in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
+        status_code=200,
+    )
+
+
+@sources_bp.get("/summary")
+@require_permissions("sources:read")
+def sources_summary():
+    """Return RBAC-scoped log source inventory, connection status, and staleness summary."""
+    stale_hours = request.args.get("stale_hours", 24, type=int)
+    if stale_hours is None or stale_hours < 1 or stale_hours > 720:
+        return error_response("VALIDATION_ERROR", "stale_hours must be between 1 and 720", 400)
+
+    sources = _build_accessible_sources_query().all()
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=stale_hours)
+
+    active_sources = 0
+    stale_sources = 0
+    never_seen_sources = 0
+    by_source_type: dict[str, int] = {}
+    by_connection_status: dict[str, int] = {}
+
+    for src in sources:
+        if src.is_active:
+            active_sources += 1
+        stype = (src.source_type or "unknown").lower()
+        cstatus = (src.connection_status or "unknown").lower()
+        by_source_type[stype] = by_source_type.get(stype, 0) + 1
+        by_connection_status[cstatus] = by_connection_status.get(cstatus, 0) + 1
+
+        if src.last_seen_at is None:
+            never_seen_sources += 1
+        else:
+            seen_utc = (
+                src.last_seen_at
+                if src.last_seen_at.tzinfo is not None
+                else src.last_seen_at.replace(tzinfo=timezone.utc)
+            )
+            if src.is_active and seen_utc < cutoff:
+                stale_sources += 1
+
+    return success_response(
+        data={
+            "stale_hours": stale_hours,
+            "total_sources": len(sources),
+            "active_sources": active_sources,
+            "inactive_sources": len(sources) - active_sources,
+            "stale_sources": stale_sources,
+            "never_seen_sources": never_seen_sources,
+            "by_source_type": by_source_type,
+            "by_connection_status": by_connection_status,
+        },
         status_code=200,
     )
 
