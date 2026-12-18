@@ -1,7 +1,10 @@
 """Security Case Management REST API endpoints."""
 
+import csv
 from datetime import datetime, timezone
-from flask import Blueprint, g, request
+import io
+import json
+from flask import Blueprint, Response, g, request
 from marshmallow import ValidationError
 
 from app.extensions import db
@@ -38,13 +41,16 @@ from app.utils.responses import error_response, success_response
 cases_bp = Blueprint("cases", __name__, url_prefix="/cases")
 
 
-@cases_bp.get("")
-@require_permissions("cases:read")
-def list_cases():
-    """List security cases with status/severity filters and pagination."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+def _safe_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
 
+
+def _get_authorized_filtered_cases():
+    """Return RBAC-scoped filtered SecurityCase records."""
     query = SecurityCase.query
     if status := request.args.get("status", type=str):
         query = query.filter(SecurityCase.status == status.lower())
@@ -57,7 +63,16 @@ def list_cases():
         )
 
     all_cases = query.order_by(SecurityCase.id.desc()).all()
-    authorized = [c for c in all_cases if user_can_access_case(g.current_user, c)]
+    return [c for c in all_cases if user_can_access_case(g.current_user, c)]
+
+
+@cases_bp.get("")
+@require_permissions("cases:read")
+def list_cases():
+    """List security cases with status/severity filters and pagination."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+    authorized = _get_authorized_filtered_cases()
     start = (page - 1) * per_page
     end = start + per_page
     paged = authorized[start:end]
@@ -66,6 +81,70 @@ def list_cases():
         data={"cases": [serialize_case(c) for c in paged]},
         meta={"page": page, "per_page": per_page, "total": len(authorized)},
         status_code=200,
+    )
+
+
+@cases_bp.get("/export")
+@require_permissions("cases:read")
+def export_cases():
+    """Export authorized security cases as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    authorized = _get_authorized_filtered_cases()[:limit]
+    serialized = [serialize_case(c) for c in authorized]
+
+    record_audit_event(
+        event_type="cases.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="security_case",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"cases": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=security-cases.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "case_ref",
+            "title",
+            "category",
+            "severity",
+            "priority",
+            "status",
+            "owner_id",
+            "created_at",
+        ]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("case_ref")),
+                _safe_csv_cell(item.get("title")),
+                _safe_csv_cell(item.get("category")),
+                _safe_csv_cell(item.get("severity")),
+                _safe_csv_cell(item.get("priority")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("owner_id")),
+                _safe_csv_cell(item.get("created_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=security-cases.csv"},
     )
 
 
