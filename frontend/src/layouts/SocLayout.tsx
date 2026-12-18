@@ -106,6 +106,10 @@ export const SocLayout: React.FC<SocLayoutProps> = ({ children }) => {
             <Plug className="w-4 h-4 text-soc-accent" />
             <span>Integrations</span>
           </Link>
+          <Link to="/observability" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <Activity className="w-4 h-4 text-soc-accent" />
+            <span>System Health</span>
+          </Link>
           <Link to="/soc/operations" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
             <Flame className="w-4 h-4 text-soc-accent" />
             <span>SOC Operations</span>
