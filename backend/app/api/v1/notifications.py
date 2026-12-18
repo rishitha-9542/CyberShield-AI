@@ -61,6 +61,35 @@ def list_notifications():
     )
 
 
+@notifications_bp.get("/summary")
+@require_permissions("notifications:read")
+def notifications_summary():
+    """Return user-scoped notification counts and unread breakdown by event type."""
+    rows = Notification.query.filter_by(user_id=g.current_user.id).all()
+    unread_count = 0
+    unread_by_event_type: dict[str, int] = {}
+    by_resource_type: dict[str, int] = {}
+
+    for item in rows:
+        rtype = (item.resource_type or "general").lower()
+        by_resource_type[rtype] = by_resource_type.get(rtype, 0) + 1
+        if not item.is_read:
+            unread_count += 1
+            etype = (item.event_type or "unknown").lower()
+            unread_by_event_type[etype] = unread_by_event_type.get(etype, 0) + 1
+
+    return success_response(
+        data={
+            "total_notifications": len(rows),
+            "unread_count": unread_count,
+            "read_count": len(rows) - unread_count,
+            "unread_by_event_type": unread_by_event_type,
+            "by_resource_type": by_resource_type,
+        },
+        status_code=200,
+    )
+
+
 @notifications_bp.get("/export")
 @require_permissions("notifications:read")
 def export_notifications():
