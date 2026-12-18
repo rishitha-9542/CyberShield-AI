@@ -15,6 +15,7 @@ import { EnterpriseDashboardPage } from "./features/enterprise/EnterpriseDashboa
 import { EnterpriseIntegrationsPage } from "./features/enterprise/EnterpriseIntegrationsPage";
 import { EnterpriseReportsPage } from "./features/enterprise/EnterpriseReportsPage";
 import { RemediationPage } from "./features/enterprise/RemediationPage";
+import { SystemObservabilityPage } from "./features/enterprise/SystemObservabilityPage";
 import { VulnerabilitiesPage } from "./features/enterprise/VulnerabilitiesPage";
 import { AIAssistantPage } from "./features/intelligence/AIAssistantPage";
 import { AIDashboardPage } from "./features/intelligence/AIDashboardPage";
@@ -347,6 +348,16 @@ export const App: React.FC = () => {
           <ProtectedRoute requiredPermission="integrations:read">
             <SocLayout>
               <EnterpriseIntegrationsPage />
+            </SocLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/observability"
+        element={
+          <ProtectedRoute requiredPermission="risk:read">
+            <SocLayout>
+              <SystemObservabilityPage />
             </SocLayout>
           </ProtectedRoute>
         }
