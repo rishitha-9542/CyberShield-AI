@@ -171,12 +171,8 @@ def upload_log_file():
     )
 
 
-@logs_bp.get("/batches")
-@require_permissions("logs:read")
-def list_batches():
-    """List ingestion batches with optional source_id or status filters."""
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+def _build_filtered_batches_query():
+    """Build RBAC-scoped and filter-applied IngestionBatch query."""
     source_id = request.args.get("source_id", type=int)
     status = request.args.get("status", type=str)
 
@@ -186,18 +182,97 @@ def list_batches():
         query = query.filter(IngestionBatch.source_id.in_(accessible_ids))
     if source_id:
         if accessible_ids is not None and source_id not in accessible_ids:
-            return error_response("FORBIDDEN", "Not authorized for this log source", 403)
+            return None, error_response("FORBIDDEN", "Not authorized for this log source", 403)
         query = query.filter(IngestionBatch.source_id == source_id)
     if status:
         query = query.filter(IngestionBatch.status == status)
+    return query.order_by(IngestionBatch.id.desc()), None
 
-    pagination = query.order_by(IngestionBatch.id.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
+
+@logs_bp.get("/batches")
+@require_permissions("logs:read")
+def list_batches():
+    """List ingestion batches with optional source_id or status filters."""
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
+
+    query, err = _build_filtered_batches_query()
+    if err is not None:
+        return err
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     return success_response(
         data={"batches": [serialize_batch(b) for b in pagination.items]},
         meta={"page": page, "per_page": per_page, "total": pagination.total},
         status_code=200,
+    )
+
+
+@logs_bp.get("/batches/export")
+@require_permissions("logs:read")
+def export_batches():
+    """Export authorized ingestion batches as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("VALIDATION_ERROR", "format must be csv or json", 400)
+
+    limit = min(5000, max(1, request.args.get("limit", 1000, type=int)))
+    query, err = _build_filtered_batches_query()
+    if err is not None:
+        return err
+
+    batches = query.limit(limit).all()
+    serialized = [serialize_batch(b) for b in batches]
+
+    record_audit_event(
+        event_type="logs.batches.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="ingestion_batch",
+        details={"format": export_format, "count": len(serialized)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"batches": serialized, "count": len(serialized)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=ingestion-batches.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "batch_uuid",
+            "source_id",
+            "ingest_mode",
+            "status",
+            "total_records",
+            "parsed_records",
+            "failed_records",
+            "created_at",
+        ]
+    )
+    for item in serialized:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("batch_uuid")),
+                _safe_csv_cell(item.get("source_id")),
+                _safe_csv_cell(item.get("ingest_mode")),
+                _safe_csv_cell(item.get("status")),
+                _safe_csv_cell(item.get("total_records")),
+                _safe_csv_cell(item.get("parsed_records")),
+                _safe_csv_cell(item.get("failed_records")),
+                _safe_csv_cell(item.get("created_at")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=ingestion-batches.csv"},
     )
 
 
