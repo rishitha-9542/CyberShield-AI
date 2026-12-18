@@ -81,6 +81,47 @@ def list_alerts():
     )
 
 
+@alerts_bp.get("/summary")
+@require_permissions("alerts:read")
+def alerts_summary():
+    """Return RBAC-scoped alert triage queue, deduplication, and breakdown metrics."""
+    alerts = _build_filtered_alerts_query().all()
+
+    by_status: dict[str, int] = {}
+    by_severity: dict[str, int] = {}
+    by_category: dict[str, int] = {}
+    open_alerts = 0
+    unassigned_open_alerts = 0
+    total_hits = 0
+
+    for item in alerts:
+        st = (item.status or "unknown").lower()
+        sev = (item.severity or "unknown").lower()
+        cat = (item.category or "unknown").lower()
+        by_status[st] = by_status.get(st, 0) + 1
+        by_severity[sev] = by_severity.get(sev, 0) + 1
+        by_category[cat] = by_category.get(cat, 0) + 1
+        total_hits += int(item.hit_count or 1)
+
+        if st not in {"resolved", "false_positive", "closed"}:
+            open_alerts += 1
+            if item.assigned_to is None:
+                unassigned_open_alerts += 1
+
+    return success_response(
+        data={
+            "total_alerts": len(alerts),
+            "open_alerts": open_alerts,
+            "unassigned_open_alerts": unassigned_open_alerts,
+            "total_hit_count": total_hits,
+            "by_status": by_status,
+            "by_severity": by_severity,
+            "by_category": by_category,
+        },
+        status_code=200,
+    )
+
+
 @alerts_bp.get("/export")
 @require_permissions("alerts:read")
 def export_alerts():
