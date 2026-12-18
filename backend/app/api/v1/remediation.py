@@ -215,6 +215,67 @@ def list_asset_risk_endpoint():
     return success_response({"items": list_asset_risk_profiles(g.current_user)})
 
 
+@remediation_bp.route("/asset-risk/export", methods=["GET"])
+@require_permissions("remediation:read")
+def export_asset_risk_endpoint():
+    """Export authorized asset risk profiles as CSV or JSON."""
+    export_format = (request.args.get("format", "csv") or "csv").lower()
+    if export_format not in {"csv", "json"}:
+        return error_response("format must be csv or json", "VALIDATION_ERROR", 400)
+
+    items = list_asset_risk_profiles(g.current_user)
+    record_audit_event(
+        event_type="asset_risk.exported",
+        outcome="success",
+        actor_id=g.current_user.id,
+        actor_email=g.current_user.email,
+        resource_type="asset_risk_profile",
+        details={"format": export_format, "count": len(items)},
+    )
+
+    if export_format == "json":
+        return Response(
+            json.dumps({"items": items, "count": len(items)}, indent=2),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=asset-risk.json"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "asset_identifier",
+            "asset_type",
+            "criticality",
+            "risk_score",
+            "risk_level",
+            "open_vulnerabilities_count",
+            "open_alerts_count",
+            "open_incidents_count",
+        ]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(item.get("id")),
+                _safe_csv_cell(item.get("asset_identifier")),
+                _safe_csv_cell(item.get("asset_type")),
+                _safe_csv_cell(item.get("criticality")),
+                _safe_csv_cell(item.get("risk_score")),
+                _safe_csv_cell(item.get("risk_level")),
+                _safe_csv_cell(item.get("open_vulnerabilities_count")),
+                _safe_csv_cell(item.get("open_alerts_count")),
+                _safe_csv_cell(item.get("open_incidents_count")),
+            ]
+        )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=asset-risk.csv"},
+    )
+
+
 @remediation_bp.route("/asset-risk/calculate", methods=["POST"])
 @require_permissions("remediation:write")
 def calculate_asset_risk_endpoint():
